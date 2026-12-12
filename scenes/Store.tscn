@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
 [ext_resource type="Script" path="res://scripts/solid_rects.gd" id="2_solid"]
 [ext_resource type="Script" path="res://scripts/door.gd" id="3_door"]
+[ext_resource type="PackedScene" path="res://scenes/Station.tscn" id="4_station"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
 size = Vector2(16, 32)
@@ -96,6 +97,18 @@ offset_right = 240.0
 offset_bottom = 80.0
 mouse_filter = 2
 color = Color(0.9, 0.75, 0.2, 1)
+
+[node name="SeedForge" parent="." instance=ExtResource("4_station")]
+position = Vector2(192, 56)
+job_name = "Fuse"
+config_key = "seed_forge"
+station_color = Color(0.55, 0.25, 0.75, 1)
+
+[node name="Cauldron" parent="." instance=ExtResource("4_station")]
+position = Vector2(192, 206)
+job_name = "Brew"
+config_key = "cauldron"
+station_color = Color(0.95, 0.5, 0.15, 1)
 
 [node name="ScreenBounds" type="StaticBody2D" parent="."]
 script = ExtResource("2_solid")

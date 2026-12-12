@@ -4,6 +4,9 @@ extends CharacterBody2D
 ## When false the player ignores movement input (e.g. during door travel).
 var input_enabled := true
 
+## Station this body is working at (one station per body), or null.
+var occupied_station: Station = null
+
 var _speed: float
 
 

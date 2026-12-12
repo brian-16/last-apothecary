@@ -9,5 +9,14 @@
 		"move_speed": 60.0,
 		"harvest_time": 3.0,
 		"deposit_time": 1.0
+	},
+	"stations": {
+		"leave_grace": 0.5,
+		"seed_forge": {
+			"job_time": 5.0
+		},
+		"cauldron": {
+			"job_time": 5.0
+		}
 	}
 }
