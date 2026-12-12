@@ -2,7 +2,7 @@ class_name Worker
 extends CharacterBody2D
 ## Generic staff member (design doc §10: all staff are workers).
 ## Current job (prototype): garden plot loop - walk to a random plot,
-## harvest, walk to the basket, deposit, repeat. Moves in straight lines
+## harvest, walk to the basket, deposit (adds herbs to the Inventory), repeat. Moves in straight lines
 ## (the garden has no interior obstacles) and collides with walls only.
 
 enum State { WALK_TO_PLOT, HARVEST, WALK_TO_BASKET, DEPOSIT }
@@ -19,6 +19,7 @@ var state: State = State.WALK_TO_PLOT
 var _speed: float
 var _harvest_time: float
 var _deposit_time: float
+var _herbs_per_trip: int
 var _target := Vector2.ZERO
 var _wait_left := 0.0
 var _plot_index := -1
@@ -28,6 +29,7 @@ func _ready() -> void:
 	_speed = Config.get_value("worker.move_speed", 60.0)
 	_harvest_time = Config.get_value("worker.harvest_time", 3.0)
 	_deposit_time = Config.get_value("worker.deposit_time", 1.0)
+	_herbs_per_trip = int(Config.get_value("worker.herbs_per_trip", 1))
 	_enter_state(State.WALK_TO_PLOT)
 
 
@@ -60,6 +62,7 @@ func _enter_state(new_state: State) -> void:
 		State.WALK_TO_BASKET:
 			_target = _rect_center(basket)
 		State.DEPOSIT:
+			Inventory.add("herb", _herbs_per_trip)
 			_wait_left = _deposit_time
 
 

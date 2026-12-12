@@ -5,8 +5,10 @@ extends Area2D
 ##
 ## Cancellation Rule (design doc §2): the job needs its occupant for the full
 ## duration. If the occupant is off the station for longer than
-## stations.leave_grace seconds, the job is cancelled. One body per station,
-## one station per body.
+## stations.leave_grace seconds, the job is cancelled and its inputs are
+## lost (no refund). One body per station, one station per body.
+## Inputs/outputs per station come from data/config.json
+## ("stations.<config_key>.inputs" / ".outputs", {item: amount}).
 
 signal job_started
 signal job_completed
@@ -25,6 +27,8 @@ const AWAY_COLOR := Color(0.95, 0.2, 0.2)
 
 var _job_time: float
 var _leave_grace: float
+var _inputs: Dictionary = {}
+var _outputs: Dictionary = {}
 
 var _player_inside: Player
 var _occupant: Player
@@ -39,6 +43,8 @@ var _away_time := 0.0
 func _ready() -> void:
 	_job_time = Config.get_value("stations.%s.job_time" % config_key, 5.0)
 	_leave_grace = Config.get_value("stations.leave_grace", 0.5)
+	_inputs = Config.get_value("stations.%s.inputs" % config_key, {})
+	_outputs = Config.get_value("stations.%s.outputs" % config_key, {})
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_show_idle()
@@ -52,7 +58,7 @@ func _process(delta: float) -> void:
 	if not is_busy():
 		if _player_inside and _player_inside.occupied_station == null \
 				and Input.is_action_just_pressed("interact"):
-			_start(_player_inside)
+			_try_start(_player_inside)
 		return
 
 	_elapsed += delta
@@ -70,6 +76,13 @@ func _process(delta: float) -> void:
 		_update_bar()
 
 
+func _try_start(occupant: Player) -> void:
+	if not Inventory.remove_all(_inputs):
+		print("Not enough %ss" % Inventory.first_missing(_inputs))
+		return
+	_start(occupant)
+
+
 func _start(occupant: Player) -> void:
 	_occupant = occupant
 	_occupant.occupied_station = self
@@ -83,11 +96,14 @@ func _start(occupant: Player) -> void:
 
 
 func _complete() -> void:
+	for item: String in _outputs:
+		Inventory.add(item, int(_outputs[item]))
 	print("%s Complete" % job_name)
 	_release()
 	job_completed.emit()
 
 
+## Inputs were consumed in _try_start and are not refunded.
 func _cancel() -> void:
 	print("%s Cancelled" % job_name)
 	_release()

@@ -8,15 +8,28 @@
 	"worker": {
 		"move_speed": 60.0,
 		"harvest_time": 3.0,
-		"deposit_time": 1.0
+		"deposit_time": 1.0,
+		"herbs_per_trip": 1
 	},
 	"stations": {
 		"leave_grace": 0.5,
 		"seed_forge": {
-			"job_time": 5.0
+			"job_time": 5.0,
+			"inputs": {
+				"herb": 1
+			},
+			"outputs": {
+				"seed": 1
+			}
 		},
 		"cauldron": {
-			"job_time": 5.0
+			"job_time": 5.0,
+			"inputs": {
+				"herb": 1
+			},
+			"outputs": {
+				"potion": 1
+			}
 		}
 	},
 	"customers": {
@@ -29,5 +42,12 @@
 		"morning_duration": 60.0,
 		"day_duration": 360.0,
 		"evening_duration": 60.0
+	},
+	"inventory": {
+		"starting": {
+			"herb": 0,
+			"potion": 0,
+			"seed": 0
+		}
 	}
 }
