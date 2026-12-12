@@ -4,5 +4,10 @@
 	},
 	"door": {
 		"travel_time": 2.0
+	},
+	"worker": {
+		"move_speed": 60.0,
+		"harvest_time": 3.0,
+		"deposit_time": 1.0
 	}
 }

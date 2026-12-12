@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
 [ext_resource type="Script" path="res://scripts/solid_rects.gd" id="2_solid"]
 [ext_resource type="Script" path="res://scripts/door.gd" id="3_door"]
+[ext_resource type="PackedScene" path="res://scenes/Worker.tscn" id="4_worker"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
 size = Vector2(16, 32)
@@ -16,6 +17,64 @@ offset_right = 480.0
 offset_bottom = 270.0
 mouse_filter = 2
 color = Color(0.3, 0.4, 0.22, 1)
+
+[node name="Plots" type="Node2D" parent="."]
+
+[node name="Plot1" type="ColorRect" parent="Plots"]
+offset_left = 96.0
+offset_top = 56.0
+offset_right = 144.0
+offset_bottom = 104.0
+mouse_filter = 2
+color = Color(0.36, 0.22, 0.1, 1)
+
+[node name="Plot2" type="ColorRect" parent="Plots"]
+offset_left = 192.0
+offset_top = 56.0
+offset_right = 240.0
+offset_bottom = 104.0
+mouse_filter = 2
+color = Color(0.36, 0.22, 0.1, 1)
+
+[node name="Plot3" type="ColorRect" parent="Plots"]
+offset_left = 288.0
+offset_top = 56.0
+offset_right = 336.0
+offset_bottom = 104.0
+mouse_filter = 2
+color = Color(0.36, 0.22, 0.1, 1)
+
+[node name="Plot4" type="ColorRect" parent="Plots"]
+offset_left = 96.0
+offset_top = 166.0
+offset_right = 144.0
+offset_bottom = 214.0
+mouse_filter = 2
+color = Color(0.36, 0.22, 0.1, 1)
+
+[node name="Plot5" type="ColorRect" parent="Plots"]
+offset_left = 192.0
+offset_top = 166.0
+offset_right = 240.0
+offset_bottom = 214.0
+mouse_filter = 2
+color = Color(0.36, 0.22, 0.1, 1)
+
+[node name="Plot6" type="ColorRect" parent="Plots"]
+offset_left = 288.0
+offset_top = 166.0
+offset_right = 336.0
+offset_bottom = 214.0
+mouse_filter = 2
+color = Color(0.36, 0.22, 0.1, 1)
+
+[node name="Basket" type="ColorRect" parent="."]
+offset_left = 424.0
+offset_top = 88.0
+offset_right = 440.0
+offset_bottom = 104.0
+mouse_filter = 2
+color = Color(0.85, 0.65, 0.3, 1)
 
 [node name="Walls" type="StaticBody2D" parent="."]
 script = ExtResource("2_solid")
@@ -67,6 +126,8 @@ offset_bottom = 270.0
 mouse_filter = 2
 
 [node name="DoorToStore" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
 position = Vector2(472, 135)
 script = ExtResource("3_door")
 target_room = &"store"
@@ -86,3 +147,8 @@ shape = SubResource("RectangleShape2D_door")
 
 [node name="store" type="Marker2D" parent="Spawns"]
 position = Vector2(444, 135)
+
+[node name="Worker" parent="." node_paths=PackedStringArray("plots", "basket") instance=ExtResource("4_worker")]
+position = Vector2(240, 135)
+plots = NodePath("../Plots")
+basket = NodePath("../Basket")
