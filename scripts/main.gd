@@ -5,6 +5,7 @@ extends Node2D
 @onready var _player: Player = $Player
 @onready var _camera: Camera2D = $Camera2D
 @onready var _fader: ColorRect = $FadeLayer/Fader
+@onready var _day_cycle: DayCycle = $DayCycle
 
 var _rooms: Dictionary = {}  # room_id -> Room
 var _current_room: StringName = &"store"
@@ -17,6 +18,17 @@ func _ready() -> void:
 		for door in room.get_doors():
 			door.player_entered.connect(_on_door_entered)
 	_camera.global_position = _rooms[_current_room].global_position
+	_day_cycle.phase_changed.connect(_on_phase_changed)
+	_day_cycle.start()
+
+
+## Door auto-opens for the Day phase and auto-closes otherwise; walk-ins
+## only spawn during the Day.
+func _on_phase_changed(phase: DayCycle.Phase, _day: int) -> void:
+	var store: Room = _rooms[&"store"]
+	var is_day := phase == DayCycle.Phase.DAY
+	(store.get_node("DoorToOutside") as OutsideDoor).set_open(is_day)
+	(store.get_node("CustomerSpawner") as CustomerSpawner).spawning_enabled = is_day
 
 
 func _on_door_entered(door: Door) -> void:

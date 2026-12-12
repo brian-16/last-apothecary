@@ -14,6 +14,12 @@ extends Node2D
 ## Where spawned customers are added.
 @export var customers_parent: Node
 
+## When false no customers spawn (outside the Day phase).
+var spawning_enabled := true:
+	set(value):
+		spawning_enabled = value
+		_elapsed = 0.0
+
 var _interval: float
 var _elapsed := 0.0
 var _claims: Dictionary = {}  # Marker2D -> Customer
@@ -28,6 +34,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not spawning_enabled:
+		return
 	_elapsed += delta
 	if _elapsed >= _interval:
 		_elapsed -= _interval
