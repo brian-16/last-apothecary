@@ -1,0 +1,99 @@
+class_name Customer
+extends CharacterBody2D
+## Walk-in customer. Walks down the sidewalk to the door. If it's open,
+## goes in and stands at the counter. If it's closed, shows an annoyed "!"
+## and waits customers.closed_door_wait seconds: if the door reopens in
+## that time it goes in at the reopen price multiplier (design doc §4),
+## otherwise it walks off down the sidewalk and frees itself.
+
+## Emitted when the customer gives up at a closed door. The design doc's
+## penalties (-0.10 star, -2 rep) hook in here once stars/rep exist.
+signal walked_out(customer: Customer)
+
+enum State { WALK_TO_DOOR, WAIT_OUTSIDE, ENTER, AT_COUNTER, LEAVE }
+
+const ARRIVE_DISTANCE := 1.0
+
+var spawner: CustomerSpawner
+var state: State = State.WALK_TO_DOOR
+## Price multiplier for this customer's purchase (reduced if kept waiting).
+var price_multiplier := 1.0
+
+var _speed: float
+var _wait_time: float
+var _reopen_multiplier: float
+var _wait_left := 0.0
+var _path: Array[Vector2] = []
+
+@onready var _bubble: Node2D = $Bubble
+
+
+func _ready() -> void:
+	_speed = Config.get_value("customers.move_speed", 40.0)
+	_wait_time = Config.get_value("customers.closed_door_wait", 8.0)
+	_reopen_multiplier = Config.get_value("customers.reopen_price_multiplier", 0.8)
+	_bubble.visible = false
+	_path = [spawner.door_front_position()]
+
+
+func _physics_process(delta: float) -> void:
+	match state:
+		State.WALK_TO_DOOR:
+			if _follow_path():
+				if spawner.door.is_open:
+					_enter()
+				else:
+					_start_waiting()
+		State.WAIT_OUTSIDE:
+			if spawner.door.is_open:
+				price_multiplier = _reopen_multiplier
+				_enter()
+			else:
+				_wait_left -= delta
+				if _wait_left <= 0.0:
+					_leave()
+		State.ENTER:
+			if _follow_path():
+				state = State.AT_COUNTER
+				print("Customer at counter (price x%.2f)" % price_multiplier)
+		State.LEAVE:
+			if _follow_path():
+				queue_free()
+
+
+func _enter() -> void:
+	_bubble.visible = false
+	_path = [spawner.inside_position(), spawner.claim_counter_spot(self)]
+	state = State.ENTER
+	print("Customer entering")
+
+
+func _start_waiting() -> void:
+	_bubble.visible = true
+	_wait_left = _wait_time
+	state = State.WAIT_OUTSIDE
+	print("Customer waiting at closed door")
+
+
+func _leave() -> void:
+	_bubble.visible = false
+	_path = [spawner.exit_position()]
+	state = State.LEAVE
+	print("Customer left (door closed)")
+	walked_out.emit(self)
+
+
+## Walks the waypoint list in order; returns true once it is empty.
+func _follow_path() -> bool:
+	while not _path.is_empty():
+		var to_target := _path[0] - global_position
+		var dist := to_target.length()
+		if dist <= ARRIVE_DISTANCE:
+			global_position = _path.pop_front()
+			continue
+		var speed := minf(_speed, dist / get_physics_process_delta_time())
+		velocity = to_target / dist * speed
+		move_and_slide()
+		return false
+	velocity = Vector2.ZERO
+	return true

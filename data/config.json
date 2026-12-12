@@ -18,5 +18,11 @@
 		"cauldron": {
 			"job_time": 5.0
 		}
+	},
+	"customers": {
+		"spawn_interval": 10.0,
+		"move_speed": 40.0,
+		"closed_door_wait": 8.0,
+		"reopen_price_multiplier": 0.8
 	}
 }

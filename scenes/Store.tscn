@@ -1,9 +1,12 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
 [ext_resource type="Script" path="res://scripts/solid_rects.gd" id="2_solid"]
 [ext_resource type="Script" path="res://scripts/door.gd" id="3_door"]
 [ext_resource type="PackedScene" path="res://scenes/Station.tscn" id="4_station"]
+[ext_resource type="Script" path="res://scripts/outside_door.gd" id="5_outside_door"]
+[ext_resource type="Script" path="res://scripts/customer_spawner.gd" id="6_spawner"]
+[ext_resource type="PackedScene" path="res://scenes/Customer.tscn" id="7_customer"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
 size = Vector2(16, 32)
@@ -166,8 +169,48 @@ offset_right = 432.0
 offset_bottom = 151.0
 mouse_filter = 2
 color = Color(0.4, 0.25, 0.12, 1)
+script = ExtResource("5_outside_door")
 
 [node name="Spawns" type="Node2D" parent="."]
 
 [node name="garden" type="Marker2D" parent="Spawns"]
 position = Vector2(36, 135)
+
+[node name="CounterSpots" type="Node2D" parent="."]
+
+[node name="Spot1" type="Marker2D" parent="CounterSpots"]
+position = Vector2(268, 72)
+
+[node name="Spot2" type="Marker2D" parent="CounterSpots"]
+position = Vector2(268, 48)
+
+[node name="Spot3" type="Marker2D" parent="CounterSpots"]
+position = Vector2(268, 96)
+
+[node name="Spot4" type="Marker2D" parent="CounterSpots"]
+position = Vector2(268, 168)
+
+[node name="Spot5" type="Marker2D" parent="CounterSpots"]
+position = Vector2(268, 192)
+
+[node name="Spot6" type="Marker2D" parent="CounterSpots"]
+position = Vector2(268, 216)
+
+[node name="Customers" type="Node2D" parent="."]
+
+[node name="CustomerSpawner" type="Node2D" parent="." node_paths=PackedStringArray("door", "counter_spots", "customers_parent")]
+position = Vector2(456, -16)
+script = ExtResource("6_spawner")
+customer_scene = ExtResource("7_customer")
+door = NodePath("../DoorToOutside")
+counter_spots = NodePath("../CounterSpots")
+customers_parent = NodePath("../Customers")
+
+[node name="DoorFront" type="Marker2D" parent="CustomerSpawner"]
+position = Vector2(0, 151)
+
+[node name="Inside" type="Marker2D" parent="CustomerSpawner"]
+position = Vector2(-56, 151)
+
+[node name="Exit" type="Marker2D" parent="CustomerSpawner"]
+position = Vector2(0, 302)
