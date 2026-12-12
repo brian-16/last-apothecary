@@ -14,11 +14,19 @@ config/name="LastApothecary"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+McpRuntime="*res://addons/godot-mcp/mcp_runtime.gd"
+
 [display]
 
 window/stretch/mode="viewport"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="integer"
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/godot-mcp/plugin.cfg")
 
 [gui]
 
