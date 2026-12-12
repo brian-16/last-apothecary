@@ -1,0 +1,54 @@
+extends Node2D
+## Owns both rooms (both stay instanced and simulated), the player, the
+## fixed camera and the door-travel fade.
+
+@onready var _player: Player = $Player
+@onready var _camera: Camera2D = $Camera2D
+@onready var _fader: ColorRect = $FadeLayer/Fader
+
+var _rooms: Dictionary = {}  # room_id -> Room
+var _current_room: StringName = &"store"
+var _traveling := false
+
+
+func _ready() -> void:
+	for room: Room in $Rooms.get_children():
+		_rooms[room.room_id] = room
+		for door in room.get_doors():
+			door.player_entered.connect(_on_door_entered)
+	_camera.global_position = _rooms[_current_room].global_position
+
+
+func _on_door_entered(door: Door) -> void:
+	if _traveling:
+		return
+	_travel_to(door.target_room)
+
+
+## Door travel is atomic: input frozen for the full travel time
+## (fade out, switch room, fade in). World timers keep running.
+func _travel_to(target: StringName) -> void:
+	if not _rooms.has(target):
+		push_error("No room with id '%s'" % target)
+		return
+	_traveling = true
+	_player.input_enabled = false
+	var half: float = float(Config.get_value("door.travel_time", 2.0)) * 0.5
+
+	var fade_out := create_tween()
+	fade_out.tween_property(_fader, "color:a", 1.0, half)
+	await fade_out.finished
+
+	var from := _current_room
+	_current_room = target
+	var room: Room = _rooms[target]
+	_player.global_position = room.get_spawn_position(from)
+	_player.reset_physics_interpolation()
+	_camera.global_position = room.global_position
+
+	var fade_in := create_tween()
+	fade_in.tween_property(_fader, "color:a", 0.0, half)
+	await fade_in.finished
+
+	_player.input_enabled = true
+	_traveling = false

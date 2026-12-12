@@ -1,0 +1,88 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/solid_rects.gd" id="2_solid"]
+[ext_resource type="Script" path="res://scripts/door.gd" id="3_door"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
+size = Vector2(16, 32)
+
+[node name="Garden" type="Node2D"]
+script = ExtResource("1_room")
+room_id = &"garden"
+
+[node name="Floor" type="ColorRect" parent="."]
+offset_right = 480.0
+offset_bottom = 270.0
+mouse_filter = 2
+color = Color(0.3, 0.4, 0.22, 1)
+
+[node name="Walls" type="StaticBody2D" parent="."]
+script = ExtResource("2_solid")
+
+[node name="Top" type="ColorRect" parent="Walls"]
+offset_right = 480.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Bottom" type="ColorRect" parent="Walls"]
+offset_top = 254.0
+offset_right = 480.0
+offset_bottom = 270.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Left" type="ColorRect" parent="Walls"]
+offset_top = 16.0
+offset_right = 16.0
+offset_bottom = 254.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="RightUpper" type="ColorRect" parent="Walls"]
+offset_left = 464.0
+offset_top = 16.0
+offset_right = 480.0
+offset_bottom = 119.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="RightLower" type="ColorRect" parent="Walls"]
+offset_left = 464.0
+offset_top = 151.0
+offset_right = 480.0
+offset_bottom = 254.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="ScreenBounds" type="StaticBody2D" parent="."]
+script = ExtResource("2_solid")
+
+[node name="Right" type="ColorRect" parent="ScreenBounds"]
+visible = false
+offset_left = 480.0
+offset_right = 496.0
+offset_bottom = 270.0
+mouse_filter = 2
+
+[node name="DoorToStore" type="Area2D" parent="."]
+position = Vector2(472, 135)
+script = ExtResource("3_door")
+target_room = &"store"
+
+[node name="Threshold" type="ColorRect" parent="DoorToStore"]
+offset_left = -8.0
+offset_top = -16.0
+offset_right = 8.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0.4, 0.25, 0.12, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToStore"]
+shape = SubResource("RectangleShape2D_door")
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="store" type="Marker2D" parent="Spawns"]
+position = Vector2(444, 135)

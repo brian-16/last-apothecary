@@ -1,0 +1,8 @@
+{
+	"player": {
+		"move_speed": 80.0
+	},
+	"door": {
+		"travel_time": 2.0
+	}
+}

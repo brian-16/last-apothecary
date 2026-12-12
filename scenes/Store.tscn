@@ -1,0 +1,158 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
+[ext_resource type="Script" path="res://scripts/solid_rects.gd" id="2_solid"]
+[ext_resource type="Script" path="res://scripts/door.gd" id="3_door"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
+size = Vector2(16, 32)
+
+[node name="Store" type="Node2D"]
+script = ExtResource("1_room")
+room_id = &"store"
+
+[node name="Floor" type="ColorRect" parent="."]
+offset_right = 432.0
+offset_bottom = 270.0
+mouse_filter = 2
+color = Color(0.35, 0.35, 0.38, 1)
+
+[node name="Sidewalk" type="ColorRect" parent="."]
+offset_left = 432.0
+offset_right = 480.0
+offset_bottom = 270.0
+mouse_filter = 2
+color = Color(0.58, 0.53, 0.42, 1)
+
+[node name="Walls" type="StaticBody2D" parent="."]
+script = ExtResource("2_solid")
+
+[node name="Top" type="ColorRect" parent="Walls"]
+offset_right = 432.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Bottom" type="ColorRect" parent="Walls"]
+offset_top = 254.0
+offset_right = 432.0
+offset_bottom = 270.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="LeftUpper" type="ColorRect" parent="Walls"]
+offset_top = 16.0
+offset_right = 16.0
+offset_bottom = 119.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="LeftLower" type="ColorRect" parent="Walls"]
+offset_top = 151.0
+offset_right = 16.0
+offset_bottom = 254.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="RightUpper" type="ColorRect" parent="Walls"]
+offset_left = 416.0
+offset_top = 16.0
+offset_right = 432.0
+offset_bottom = 119.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="RightLower" type="ColorRect" parent="Walls"]
+offset_left = 416.0
+offset_top = 151.0
+offset_right = 432.0
+offset_bottom = 254.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Counter" type="StaticBody2D" parent="."]
+script = ExtResource("2_solid")
+
+[node name="Upper" type="ColorRect" parent="Counter"]
+offset_left = 240.0
+offset_top = 16.0
+offset_right = 256.0
+offset_bottom = 119.0
+mouse_filter = 2
+color = Color(0.55, 0.35, 0.18, 1)
+
+[node name="Lower" type="ColorRect" parent="Counter"]
+offset_left = 240.0
+offset_top = 151.0
+offset_right = 256.0
+offset_bottom = 254.0
+mouse_filter = 2
+color = Color(0.55, 0.35, 0.18, 1)
+
+[node name="CashierSpot" type="ColorRect" parent="."]
+offset_left = 224.0
+offset_top = 64.0
+offset_right = 240.0
+offset_bottom = 80.0
+mouse_filter = 2
+color = Color(0.9, 0.75, 0.2, 1)
+
+[node name="ScreenBounds" type="StaticBody2D" parent="."]
+script = ExtResource("2_solid")
+
+[node name="Left" type="ColorRect" parent="ScreenBounds"]
+visible = false
+offset_left = -16.0
+offset_bottom = 270.0
+mouse_filter = 2
+
+[node name="Right" type="ColorRect" parent="ScreenBounds"]
+visible = false
+offset_left = 480.0
+offset_right = 496.0
+offset_bottom = 270.0
+mouse_filter = 2
+
+[node name="SidewalkTop" type="ColorRect" parent="ScreenBounds"]
+visible = false
+offset_left = 432.0
+offset_top = -16.0
+offset_right = 480.0
+mouse_filter = 2
+
+[node name="SidewalkBottom" type="ColorRect" parent="ScreenBounds"]
+visible = false
+offset_left = 432.0
+offset_top = 270.0
+offset_right = 480.0
+offset_bottom = 286.0
+mouse_filter = 2
+
+[node name="DoorToGarden" type="Area2D" parent="."]
+position = Vector2(8, 135)
+script = ExtResource("3_door")
+target_room = &"garden"
+
+[node name="Threshold" type="ColorRect" parent="DoorToGarden"]
+offset_left = -8.0
+offset_top = -16.0
+offset_right = 8.0
+offset_bottom = 16.0
+mouse_filter = 2
+color = Color(0.4, 0.25, 0.12, 1)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToGarden"]
+shape = SubResource("RectangleShape2D_door")
+
+[node name="DoorToOutside" type="ColorRect" parent="."]
+offset_left = 416.0
+offset_top = 119.0
+offset_right = 432.0
+offset_bottom = 151.0
+mouse_filter = 2
+color = Color(0.4, 0.25, 0.12, 1)
+
+[node name="Spawns" type="Node2D" parent="."]
+
+[node name="garden" type="Marker2D" parent="Spawns"]
+position = Vector2(36, 135)
