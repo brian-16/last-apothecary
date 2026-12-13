@@ -90,16 +90,35 @@ DOOR_SHAPE = '[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]\
 
 # --- Store ---------------------------------------------------------------------
 
+# The store isn't a plain box: the walls jut in at three corners (a wall
+# block's top shows as wall-top tiles, its south side as wall face), and the
+# bottom wall is recessed into a dining alcove on the customer side.
+STORE_NOTCHES_TOP = (range(1, 5), range(22, 26))  # cols; wall down to row 3 (y 64)
+STORE_NOTCH_BOTTOM_LEFT = (range(1, 6), range(13, 16))  # cols, rows: x 16..96, y 208..256
+STORE_BOTTOM_WALL_DEEP = range(16, 20)  # cols whose bottom wall is 3 rows (y 224..)
+
+
 def store_cells() -> dict:
     c = {}
     for y in range(ROWS):
         for x in range(COLS):
+            notch_top = any(x in cols for cols in STORE_NOTCHES_TOP)
             if x >= 27:
                 t = art.STORE_COBBLE
             elif y == 0 or y == ROWS - 1 or x in (0, 26):
                 t = art.STORE_THRESHOLD if (x in (0, 26) and y in DOOR_ROWS) else art.STORE_WALL_TOP
+            elif notch_top and y <= 3:
+                t = art.STORE_WALL_FACE if y == 3 else art.STORE_WALL_TOP
             elif y == 1:
                 t = art.STORE_WALL_FACE
+            elif x in STORE_NOTCH_BOTTOM_LEFT[0] and y in STORE_NOTCH_BOTTOM_LEFT[1]:
+                t = art.STORE_WALL_TOP
+            elif x in STORE_BOTTOM_WALL_DEEP and y >= 14:
+                t = art.STORE_WALL_TOP
+            elif 16 <= x <= 21 and 2 <= y <= 13:
+                t = art.STORE_FLOOR_STONE   # customer area around the rug
+            elif 20 <= x <= 25 and y >= 13:
+                t = art.STORE_FLOOR_DARK    # dining alcove
             else:
                 t = art.STORE_FLOOR
             c[(x, y)] = t
@@ -126,8 +145,10 @@ def build_store() -> None:
             ("CounterCandleUpper", 248, 72, 1.2, 0.5),
             ("CounterCandleLower", 248, 220, 1.2, 0.5),
             ("DoorLantern", 400, 136, 1.2, 0.5),
-            ("WallLanternLeft", 144, 28, 1.0, 0.45),
-            ("WallLanternRight", 360, 28, 1.0, 0.45),
+            ("HangingLampStaff", 96, 40, 1.0, 0.5),
+            ("HangingLampQueue", 304, 40, 1.0, 0.5),
+            ("HangingLampCorner", 384, 72, 1.0, 0.5),
+            ("DiningAlcove", 364, 236, 1.1, 0.45),
             ("SconceTop", 14, 64, 0.8, 0.45),
             ("SconceBottom", 14, 208, 0.8, 0.45)):
         s.node(f'[node name="{name}" type="PointLight2D" parent="Lights"]',
@@ -137,7 +158,7 @@ def build_store() -> None:
 
     # Rug under the customer queue (counter spots at x=268, y 48..216).
     s.node('[node name="Rug" type="Sprite2D" parent="."]', "z_index = -1",
-           "position = Vector2(254, 36)", f'texture = {s.tex("rug")}', "centered = false")
+           "position = Vector2(254, 34)", f'texture = {s.tex("rug")}', "centered = false")
     s.node('[node name="CashierSpot" type="ColorRect" parent="."]', "z_index = -1",
            "offset_left = 224.0", "offset_top = 64.0", "offset_right = 240.0", "offset_bottom = 80.0",
            "mouse_filter = 2", "color = Color(0.9, 0.75, 0.2, 0.6)")
@@ -175,30 +196,58 @@ def build_store() -> None:
     for name, tex, b in (("Mug1", "mug", 64), ("Candle1", "candle", 96),
                          ("Mug2", "mug", 192), ("Candle2", "candle", 240)):
         s.prop(d, name, tex, 248, b + 0.5, lift=h + 4.5)
-    # Back wall (face is y 16..32): windows, lanterns, a notice board.
-    for i, (tex, x) in enumerate((("window", 72), ("lantern", 144), ("window", 168),
-                                  ("board", 288), ("window", 328), ("lantern", 360),
-                                  ("window", 392)), start=1):
-        s.prop(d, f"Wall{i}", tex, x, 32)
-    # Side walls: sconces on the left, windows beside the outside door.
-    s.prop(d, "SconceLeft1", "sconce", 8, 72)
-    s.prop(d, "SconceLeft2", "sconce", 8, 216)
-    s.prop(d, "WindowRight1", "window", 424, 96)
-    s.prop(d, "WindowRight2", "window", 424, 192)
-    # Staff side furniture.
-    s.prop(d, "Crates", "crates", 38, 50, (30, 12))
-    s.prop(d, "Cabinet", "cabinet", 112, 40, (30, 8))
-    s.prop(d, "BottleShelf", "shelf", 224, 40, (30, 8))  # behind the cashier spot
-    s.prop(d, "Barrels", "barrels", 36, 256, (30, 12))
-    s.prop(d, "Armor", "armor", 64, 256, (10, 6))
-    s.prop(d, "PlantDoorTop", "plant", 24, 106, (10, 6))
-    s.prop(d, "PlantDoorBottom", "plant_tall", 24, 178, (10, 6))
-    # Customer side corners.
-    s.prop(d, "PlantTopRight", "plant", 402, 48, (10, 6))
-    s.prop(d, "BarrelTopRight", "barrel", 384, 48, (12, 8))
-    s.prop(d, "CrateBottomRight", "crate", 366, 256, (14, 8))
-    s.prop(d, "BarrelBottomRight", "barrel", 384, 256, (12, 8))
-    s.prop(d, "PlantBottomRight", "plant_tall", 402, 256, (10, 6))
+    # Wall decor (non-solid; origin = base of the wall face it hangs on:
+    # y 32 for the back wall, y 64 for the jutting corner blocks).
+    for name, tex, x, y in (
+            ("BannerStaff", "banner_red", 28, 64),
+            ("LampStaff", "hanging_lamp", 96, 32),
+            ("WindowStaff", "window", 192, 32),
+            ("Board", "board", 280, 32),
+            ("LampQueue", "hanging_lamp", 304, 32),
+            ("WindowQueue", "window", 336, 32),
+            ("BannerCornerGreen", "banner_green", 366, 64),
+            ("LampCorner", "hanging_lamp", 384, 64),
+            ("BannerCornerRed", "banner_red", 402, 64),
+            ("SconceLeft1", "sconce", 8, 72),
+            ("SconceLeft2", "sconce", 8, 216),
+            ("WindowRight1", "window", 424, 96),
+            ("WindowRight2", "window", 424, 192)):
+        s.prop(d, name, tex, x, y)
+
+    # Furniture: (name, texture, x, base y, footprint). Footprints cover only
+    # the bottom of each piece, so characters walk behind its upper part.
+    # Customer side pieces stay clear of the straight lanes customers walk
+    # from the door (400, 135) to the counter spots (268, 48..216).
+    for name, tex, x, y, fp in (
+            # Staff side: shelving along the back wall and behind the counter.
+            ("Cabinet", "cabinet", 112, 40, (30, 8)),
+            ("WineRack", "wine_rack", 152, 40, (30, 8)),
+            ("BottleShelf", "shelf", 224, 40, (30, 8)),       # behind the cashier spot
+            ("SwordRack", "sword_rack", 56, 72, (30, 6)),     # against the jutting corner
+            ("Armor", "armor", 88, 72, (10, 6)),
+            ("StaffTable", "table_set", 56, 98, (44, 8)),      # table and chairs by the garden door
+            ("PlantDoorTop", "plant", 24, 108, (10, 6)),
+            ("PlantDoorBottom", "plant_tall", 24, 176, (10, 6)),
+            ("BarrelRack", "barrel_rack", 40, 206, (30, 8)),  # against the bottom-left block
+            ("BarrelStack", "barrels", 116, 256, (30, 12)),
+            ("Crate", "crate", 142, 256, (14, 8)),
+            ("Hutch", "hutch", 224, 256, (30, 8)),
+            # Customer side.
+            ("CornerTable", "table_round", 384, 90, (26, 8)),
+            ("CornerStoolLeft", "stool", 362, 92, (8, 4)),
+            ("CornerStoolRight", "stool", 406, 92, (8, 4)),
+            ("PlantByDoor", "plant", 402, 112, (10, 6)),
+            ("DiningTable", "table_round", 330, 210, (26, 8)),
+            ("DiningStoolLeft", "stool", 308, 212, (8, 4)),
+            ("DiningStoolRight", "stool", 352, 212, (8, 4)),
+            ("AlcoveTable", "table_set", 354, 254, (44, 10)),  # the recessed alcove
+            ("AlcoveBarrels", "barrels", 398, 256, (30, 12)),
+            ("CheeseShelf", "cheese_shelf", 304, 222, (30, 8))):
+        s.prop(d, name, tex, x, y, fp)
+    # A drink on each table.
+    s.prop(d, "MugCorner", "mug", 384, 90.5, lift=14)
+    s.prop(d, "MugDining", "mug", 330, 210.5, lift=14)
+    s.prop(d, "CandleAlcove", "candle", 354, 254.5, lift=12)
 
     station = s.res("PackedScene", "res://scenes/Station.tscn")
     s.node(f'[node name="SeedForge" parent="." instance={station}]', "position = Vector2(192, 56)",
@@ -359,7 +408,7 @@ def build_garden() -> None:
 
 
 def main() -> None:
-    write_tileset("store", 5, art.STORE_SOLID)
+    write_tileset("store", art.STORE_FLOOR_DARK + 1, art.STORE_SOLID)
     write_tileset("garden", art.GARDEN_GRASS_BASE + len(art.GRASS_SHAPES), art.GARDEN_SOLID)
     build_store()
     build_garden()

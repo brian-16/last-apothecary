@@ -24,7 +24,8 @@ TAVERN_WALLS = "Tavern/Auto-tile-A4-Walls-1.png"
 TAVERN_WALLS_2 = "Tavern/Auto-tile-A4-walls-2.png"
 
 # Store atlas indices.
-STORE_FLOOR, STORE_COBBLE, STORE_WALL_FACE, STORE_WALL_TOP, STORE_THRESHOLD = range(5)
+(STORE_FLOOR, STORE_COBBLE, STORE_WALL_FACE, STORE_WALL_TOP, STORE_THRESHOLD,
+ STORE_FLOOR_STONE, STORE_FLOOR_DARK) = range(7)
 STORE_SOLID = {STORE_WALL_FACE, STORE_WALL_TOP}
 
 # Garden atlas indices: dirt, hedge, then one tile per grass autotile shape.
@@ -55,6 +56,19 @@ SPRITES = {
     "candle": ("Tavern/tile-B-02.png", (0, 672, 48, 720), (16, 16)),
     "window": (TAVERN_WALLS_2, (192, 144, 288, 240), (16, 16)),
     "door": (TAVERN_WALLS_2, (384, 144, 480, 240), (16, 48)),
+    "table_set": ("Tavern/tile-B-02.png", (0, 0, 144, 96), (48, 32)),
+    "table_bench": ("Tavern/tile-B-02.png", (480, 0, 576, 96), (32, 32)),
+    "table_round": ("Tavern/tile-B-01.png", (0, 0, 96, 96), (32, 32)),
+    "stool": ("Tavern/tile-B-01.png", (336, 48, 384, 96), (16, 16)),
+    "wine_rack": ("Tavern/tile-B-05.png", (0, 0, 96, 96), (32, 32)),
+    "barrel_rack": ("Tavern/tile-B-05.png", (288, 0, 384, 96), (32, 32)),
+    "sword_rack": ("Tavern/tile-B-05.png", (192, 288, 288, 384), (32, 32)),
+    "banner_red": ("Tavern/tile-B-05.png", (624, 576, 672, 672), (16, 32)),
+    "banner_green": ("Tavern/tile-B-05.png", (672, 576, 720, 672), (16, 32)),
+    "hanging_lamp": ("Tavern/tile-B-05.png", (576, 576, 624, 624), (16, 16)),
+    "hutch": ("Tavern/tile-B-01.png", (672, 288, 768, 384), (32, 32)),
+    "cheese_shelf": ("Tavern/tile-B-03.png", (480, 96, 576, 192), (32, 32)),
+    "big_crate": ("Tavern/tile-B-04.png", (384, 288, 480, 384), (32, 32)),
     "cauldron": ("Tavern/tile-B-05.png", (576, 192, 672, 288), (32, 32)),
     "seed_forge": ("Tavern/tile-B-03.png", (0, 0, 96, 96), (32, 32)),
     # Garden
@@ -235,13 +249,15 @@ def main() -> None:
         a4_fill(TAVERN_WALLS, 4, 0, face=True),
         a4_fill(TAVERN_WALLS, 4, 0, face=False),
         a2_fill(TAVERN_A2, 6, 2),
+        a2_fill(TAVERN_A2, 2, 1),   # small beige stone tiles (customer area)
+        a2_fill(TAVERN_A2, 4, 0),   # dark parquet (dining alcove)
     ])
 
     for name, (sheet, box, size) in SPRITES.items():
         save(name, shrink(crop(sheet, box), size))
     build_counter()
     build_plots()
-    build_rug((28, 192))
+    build_rug((28, 186))
 
 
 if __name__ == "__main__":

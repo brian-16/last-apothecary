@@ -7,6 +7,7 @@ resource_local_to_scene = true
 size = Vector2(16, 8)
 
 [node name="Prop" type="StaticBody2D"]
+collision_layer = 17
 script = ExtResource("1_prop")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

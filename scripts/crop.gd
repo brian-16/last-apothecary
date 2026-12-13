@@ -1,14 +1,13 @@
 class_name Crop
 extends TextureRect
-## A garden plot: a tilled soil bed planted with a 3x3 grid of one crop.
-## Grows SEED -> GROWING -> READY, crops.stage_time seconds per stage
-## (data/config.json). Ready plants rustle until a worker harvests them,
-## which replants the plot at SEED. Each plot starts at a random point in
-## its cycle so they don't all ripen at once.
+## A garden plot: a tilled soil bed that a worker plants with a 3x3 grid of
+## one crop. Starts EMPTY; once planted it grows SEED -> GROWING -> READY,
+## crops.stage_time seconds per stage (data/config.json). Ready plants
+## rustle until a worker harvests them, which leaves the bed EMPTY again.
 
 signal ripened(crop: Crop)
 
-enum Stage { SEED, GROWING, READY }
+enum Stage { EMPTY, SEED, GROWING, READY }
 
 const SWAY_ANGLE := 0.18  # radians either side
 const SWAY_PERIOD := 1.2  # seconds per full rustle
@@ -18,7 +17,7 @@ const SWAY_PERIOD := 1.2  # seconds per full rustle
 ## The mature crop (cabbage, corn...).
 @export var ready_texture: Texture2D
 
-var stage: Stage = Stage.SEED
+var stage: Stage = Stage.EMPTY
 
 var _stage_time: float
 var _elapsed := 0.0
@@ -27,26 +26,34 @@ var _sway: Tween
 
 
 func _ready() -> void:
-	_stage_time = Config.get_value("crops.stage_time", 10.0)
+	_stage_time = Config.get_value("crops.stage_time", 30.0)
 	for child in $Plants.get_children():
 		_plants.append(child as Sprite2D)
-	var start := randf() * _stage_time * Stage.READY
-	_set_stage(int(start / _stage_time) as Stage)
-	_elapsed = fmod(start, _stage_time)
+	_set_stage(Stage.EMPTY)
+
+
+func is_empty() -> bool:
+	return stage == Stage.EMPTY
 
 
 func is_ready() -> bool:
 	return stage == Stage.READY
 
 
-## Picks the crop (a worker finished harvesting): replant at SEED.
-func harvest() -> void:
+## Sows the bed (a worker finished planting).
+func plant() -> void:
 	_elapsed = 0.0
 	_set_stage(Stage.SEED)
 
 
+## Picks the crop (a worker finished harvesting): the bed is left empty.
+func harvest() -> void:
+	_elapsed = 0.0
+	_set_stage(Stage.EMPTY)
+
+
 func _process(delta: float) -> void:
-	if stage == Stage.READY:
+	if stage == Stage.EMPTY or stage == Stage.READY:
 		return
 	_elapsed += delta
 	if _elapsed >= _stage_time:
@@ -58,9 +65,9 @@ func _process(delta: float) -> void:
 
 func _set_stage(value: Stage) -> void:
 	stage = value
-	var plant_texture: Texture2D = [sprout_texture, growing_texture, ready_texture][stage]
-	for plant in _plants:
-		plant.texture = plant_texture
+	var plant_texture: Texture2D = [null, sprout_texture, growing_texture, ready_texture][stage]
+	for plant_sprite in _plants:
+		plant_sprite.texture = plant_texture
 	_set_rustling(stage == Stage.READY)
 
 
@@ -71,8 +78,8 @@ func _set_rustling(on: bool) -> void:
 		_sway.kill()
 		_sway = null
 	if not on:
-		for plant in _plants:
-			plant.rotation = 0.0
+		for plant_sprite in _plants:
+			plant_sprite.rotation = 0.0
 		return
 	_sway = create_tween().set_loops()
 	_sway.tween_method(_apply_sway, 0.0, TAU, SWAY_PERIOD)

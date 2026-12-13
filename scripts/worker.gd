@@ -1,14 +1,19 @@
 class_name Worker
 extends CharacterBody2D
 ## Generic staff member (design doc §10: all staff are workers, each hire
-## has one rolled trait). Current job (prototype): garden plot loop - walk
-## to a ripe (READY) crop no other worker has claimed, harvest it (which
-## replants it), walk to the basket, deposit (adds herbs to the Inventory),
-## repeat. With no ripe crop free it waits where it is until one ripens. Moves in straight lines (the garden has no interior
-## obstacles) and collides with walls only; workers pass through each other.
+## has one rolled trait). Current job (prototype): tending the garden plots.
+## Whenever it's free it takes the best job no other worker has claimed:
+##  1. a ripe (READY) crop: harvest it (the bed is left empty), carry the
+##     herbs to the basket and deposit them (adds to the Inventory);
+##  2. an empty bed: plant it (seeds are conjured for now);
+##  3. nothing to do: wander about the farm beds, pausing now and then, and
+##     drop the stroll the moment a job turns up.
+## Moves in straight lines (no colliding obstacles among the beds) and
+## collides with walls only; workers pass through each other.
 ## Traits come from data/config.json "worker.traits".
 
-enum State { WAIT_FOR_CROP, WALK_TO_PLOT, HARVEST, WALK_TO_BASKET, DEPOSIT }
+enum State { IDLE, WANDER, WALK_TO_PLOT, PLANT, HARVEST, WALK_TO_BASKET, DEPOSIT }
+enum Job { NONE, PLANT, HARVEST }
 
 const ARRIVE_DISTANCE := 1.0
 
@@ -23,16 +28,19 @@ static var _plot_claims: Dictionary = {}
 ## Trait id from worker.traits ("" = no trait, e.g. the starting worker).
 @export var trait_id := ""
 
-var state: State = State.WALK_TO_PLOT
+var state: State = State.IDLE
 var trait_name := ""
 
 var _speed: float
 var _harvest_time: float
+var _plant_time: float
+var _idle_time: float
 var _deposit_time: float
 var _herbs_per_trip: int
 var _target := Vector2.ZERO
 var _wait_left := 0.0
 var _plot: Crop
+var _job: Job = Job.NONE
 
 @onready var _body: ColorRect = $Body
 
@@ -41,10 +49,12 @@ func _ready() -> void:
 	add_to_group("workers")
 	_speed = Config.get_value("worker.move_speed", 60.0)
 	_harvest_time = Config.get_value("worker.harvest_time", 3.0)
+	_plant_time = Config.get_value("worker.plant_time", 2.0)
+	_idle_time = Config.get_value("worker.idle_time", 2.0)
 	_deposit_time = Config.get_value("worker.deposit_time", 1.0)
 	_herbs_per_trip = int(Config.get_value("worker.herbs_per_trip", 1))
 	_apply_trait()
-	_enter_state(State.WALK_TO_PLOT)
+	_choose_task()
 
 
 static func find_trait(id: String) -> Dictionary:
@@ -75,12 +85,26 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	match state:
-		State.WAIT_FOR_CROP:
-			if _find_ripe_plot():
-				_enter_state(State.WALK_TO_PLOT)
+		State.IDLE:
+			_wait_left -= delta
+			if _has_job():
+				_choose_task()
+			elif _wait_left <= 0.0:
+				_enter_state(State.WANDER)
+		State.WANDER:
+			if _has_job():
+				_choose_task()
+			elif _step_toward_target():
+				_enter_state(State.IDLE)
 		State.WALK_TO_PLOT:
 			if _step_toward_target():
-				_enter_state(State.HARVEST)
+				_enter_state(State.HARVEST if _job == Job.HARVEST else State.PLANT)
+		State.PLANT:
+			_wait_left -= delta
+			if _wait_left <= 0.0:
+				_plot.plant()
+				_release_plot()
+				_choose_task()
 		State.HARVEST:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
@@ -92,20 +116,42 @@ func _physics_process(delta: float) -> void:
 		State.DEPOSIT:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
-				_enter_state(State.WALK_TO_PLOT)
+				_choose_task()
+
+
+## Takes the best free job (harvest beats planting), or wanders.
+func _choose_task() -> void:
+	_job = Job.NONE
+	_plot = _find_plot(Crop.Stage.READY)
+	if _plot:
+		_job = Job.HARVEST
+	else:
+		_plot = _find_plot(Crop.Stage.EMPTY)
+		if _plot:
+			_job = Job.PLANT
+	if _job == Job.NONE:
+		_enter_state(State.WANDER)
+		return
+	_plot_claims[_plot] = self
+	_enter_state(State.WALK_TO_PLOT)
+
+
+func _has_job() -> bool:
+	return _find_plot(Crop.Stage.READY) != null or _find_plot(Crop.Stage.EMPTY) != null
 
 
 func _enter_state(new_state: State) -> void:
 	state = new_state
 	velocity = Vector2.ZERO
 	match state:
+		State.IDLE:
+			_wait_left = _idle_time * randf_range(0.5, 1.5)
+		State.WANDER:
+			_target = _random_farm_point()
 		State.WALK_TO_PLOT:
-			_plot = _find_ripe_plot()
-			if _plot == null:
-				state = State.WAIT_FOR_CROP
-				return
-			_plot_claims[_plot] = self
 			_target = _rect_center(_plot)
+		State.PLANT:
+			_wait_left = _plant_time
 		State.HARVEST:
 			_wait_left = _harvest_time
 		State.WALK_TO_BASKET:
@@ -131,17 +177,28 @@ func _step_toward_target() -> bool:
 	return false
 
 
-## A random ripe crop no other worker has claimed, or null if none.
-func _find_ripe_plot() -> Crop:
-	var ripe: Array[Crop] = []
+## A random crop at the given stage that no other worker has claimed, or
+## null if none.
+func _find_plot(stage: Crop.Stage) -> Crop:
+	var found: Array[Crop] = []
 	for child in plots.get_children():
 		var crop := child as Crop
-		if crop == null or not crop.is_ready():
+		if crop == null or crop.stage != stage:
 			continue
 		var holder: Variant = _plot_claims.get(crop)
 		if holder == null or not is_instance_valid(holder) or holder == self:
-			ripe.append(crop)
-	return ripe.pick_random() if not ripe.is_empty() else null
+			found.append(crop)
+	return found.pick_random() if not found.is_empty() else null
+
+
+## Somewhere among the farm beds (the plots' bounding box, plus a margin).
+func _random_farm_point() -> Vector2:
+	var area := Rect2()
+	for child in plots.get_children():
+		var rect := (child as Control).get_global_rect()
+		area = rect if area.size == Vector2.ZERO else area.merge(rect)
+	area = area.grow(12.0)
+	return Vector2(randf_range(area.position.x, area.end.x), randf_range(area.position.y, area.end.y))
 
 
 func _release_plot() -> void:

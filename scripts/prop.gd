@@ -4,7 +4,9 @@ extends StaticBody2D
 ## Furniture, clutter or wall decoration. The node's origin is the bottom
 ## centre of its floor footprint, which is its Y-sort origin: characters
 ## whose feet are above that line draw behind it, those below draw in front.
-## When solid, it collides over its footprint (a box rising from the origin).
+## When solid, it collides over its footprint (a box rising from the origin)
+## on layer 1 (walls: player, workers) and layer 5 (furniture: customers,
+## who otherwise ignore walls so they can walk the sidewalk).
 
 @export var texture: Texture2D:
 	set(value):

@@ -6,11 +6,13 @@
 		"travel_time": 2.0
 	},
 	"crops": {
-		"stage_time": 10.0
+		"stage_time": 30.0
 	},
 	"worker": {
 		"move_speed": 60.0,
 		"harvest_time": 3.0,
+		"plant_time": 2.0,
+		"idle_time": 2.0,
 		"deposit_time": 1.0,
 		"herbs_per_trip": 1,
 		"traits": [
