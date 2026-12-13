@@ -115,6 +115,26 @@ def build_store() -> None:
            f"tile_map_data = {tile_data(store_cells())}",
            f'tile_set = {s.res("TileSet", "res://assets/art/store_tileset.tres")}')
 
+    # Warm, dim tavern: a dark amber tint over the room (Room only enables
+    # it while the store is on screen) with pools of firelight.
+    s.node('[node name="Ambience" type="CanvasModulate" parent="."]',
+           "color = Color(0.56, 0.42, 0.34, 1)")
+    s.node('[node name="Lights" type="Node2D" parent="."]')
+    for name, x, y, scale, energy in (
+            ("CauldronFire", 192, 200, 1.6, 0.75),
+            ("ForgeFire", 192, 52, 1.3, 0.55),
+            ("CounterCandleUpper", 248, 72, 1.2, 0.5),
+            ("CounterCandleLower", 248, 220, 1.2, 0.5),
+            ("DoorLantern", 400, 136, 1.2, 0.5),
+            ("WallLanternLeft", 144, 28, 1.0, 0.45),
+            ("WallLanternRight", 360, 28, 1.0, 0.45),
+            ("SconceTop", 14, 64, 0.8, 0.45),
+            ("SconceBottom", 14, 208, 0.8, 0.45)):
+        s.node(f'[node name="{name}" type="PointLight2D" parent="Lights"]',
+               f"position = Vector2({x}, {y})", "color = Color(1, 0.72, 0.42, 1)",
+               f"energy = {energy}", 'texture = SubResource("GradientTexture2D_light")',
+               f"texture_scale = {scale}")
+
     # Rug under the customer queue (counter spots at x=268, y 48..216).
     s.node('[node name="Rug" type="Sprite2D" parent="."]', "z_index = -1",
            "position = Vector2(254, 36)", f'texture = {s.tex("rug")}', "centered = false")
@@ -138,6 +158,13 @@ def build_store() -> None:
             s.node(f'[node name="{half}{i + 1}" type="Sprite2D" parent="Counter"]',
                    f"position = Vector2(240, {b})", f"texture = {s.tex(tex)}", "centered = false",
                    f"offset = Vector2(0, {-(16 + h)})")
+    light = (
+        '[sub_resource type="Gradient" id="Gradient_light"]\n'
+        'offsets = PackedFloat32Array(0, 0.35, 1)\n'
+        'colors = PackedColorArray(1, 1, 1, 1, 0.7, 0.7, 0.7, 0.6, 0, 0, 0, 0)\n\n'
+        '[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]\n'
+        'gradient = SubResource("Gradient_light")\nwidth = 128\nheight = 128\n'
+        'fill = 1\nfill_from = Vector2(0.5, 0.5)\nfill_to = Vector2(0.5, 0)')
     counter_shapes = (
         '[sub_resource type="RectangleShape2D" id="RectangleShape2D_counter_upper"]\nsize = Vector2(16, 80)\n\n'
         '[sub_resource type="RectangleShape2D" id="RectangleShape2D_counter_lower"]\nsize = Vector2(16, 96)')
@@ -220,7 +247,7 @@ def build_store() -> None:
            f'script = {s.res("Script", "res://scripts/counter_service.gd")}',
            'customers_parent = NodePath("../Customers")')
 
-    (ROOT / "scenes" / "Store.tscn").write_text(s.text(DOOR_SHAPE + "\n\n" + counter_shapes), newline="\n")
+    (ROOT / "scenes" / "Store.tscn").write_text(s.text(DOOR_SHAPE + "\n\n" + counter_shapes + "\n\n" + light), newline="\n")
 
 
 # --- Garden --------------------------------------------------------------------
@@ -267,10 +294,11 @@ def build_garden() -> None:
 
     s.node('[node name="Plots" type="Node2D" parent="."]', "z_index = -1")
     plots = [(96, 56), (192, 56), (288, 56), (96, 166), (192, 166), (288, 166)]
+    crop = s.res("PackedScene", "res://scenes/Crop.tscn")
     for i, (x, y) in enumerate(plots, start=1):
-        s.node(f'[node name="Plot{i}" type="TextureRect" parent="Plots"]',
+        s.node(f'[node name="Plot{i}" parent="Plots" instance={crop}]',
                f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + 48}.0",
-               f"offset_bottom = {y + 48}.0", "mouse_filter = 2", f'texture = {s.tex(f"plot_{i}")}')
+               f"offset_bottom = {y + 48}.0", f'ready_texture = {s.tex(f"crop_ready_{i}")}')
     s.node('[node name="Basket" type="TextureRect" parent="."]', "offset_left = 420.0",
            "offset_top = 84.0", "offset_right = 444.0", "offset_bottom = 108.0", "mouse_filter = 2",
            f'texture = {s.tex("basket")}')

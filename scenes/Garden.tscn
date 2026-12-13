@@ -2,34 +2,35 @@
 
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
 [ext_resource type="TileSet" path="res://assets/art/garden_tileset.tres" id="2_garden_tileset"]
-[ext_resource type="Texture2D" path="res://assets/art/plot_1.png" id="3_plot_1"]
-[ext_resource type="Texture2D" path="res://assets/art/plot_2.png" id="4_plot_2"]
-[ext_resource type="Texture2D" path="res://assets/art/plot_3.png" id="5_plot_3"]
-[ext_resource type="Texture2D" path="res://assets/art/plot_4.png" id="6_plot_4"]
-[ext_resource type="Texture2D" path="res://assets/art/plot_5.png" id="7_plot_5"]
-[ext_resource type="Texture2D" path="res://assets/art/plot_6.png" id="8_plot_6"]
-[ext_resource type="Texture2D" path="res://assets/art/basket.png" id="9_basket"]
-[ext_resource type="Texture2D" path="res://assets/art/tree_pine.png" id="10_tree_pine"]
-[ext_resource type="PackedScene" path="res://scenes/Prop.tscn" id="11_Prop"]
-[ext_resource type="Texture2D" path="res://assets/art/tree_apple.png" id="12_tree_apple"]
-[ext_resource type="Texture2D" path="res://assets/art/tree.png" id="13_tree"]
-[ext_resource type="Texture2D" path="res://assets/art/tree_orange.png" id="14_tree_orange"]
-[ext_resource type="Texture2D" path="res://assets/art/well.png" id="15_well"]
-[ext_resource type="Texture2D" path="res://assets/art/lavender.png" id="16_lavender"]
-[ext_resource type="Texture2D" path="res://assets/art/beehive.png" id="17_beehive"]
-[ext_resource type="Texture2D" path="res://assets/art/hay.png" id="18_hay"]
-[ext_resource type="Texture2D" path="res://assets/art/lamp.png" id="19_lamp"]
-[ext_resource type="Texture2D" path="res://assets/art/scarecrow.png" id="20_scarecrow"]
-[ext_resource type="Texture2D" path="res://assets/art/flower_yellow.png" id="21_flower_yellow"]
-[ext_resource type="Texture2D" path="res://assets/art/flower_red.png" id="22_flower_red"]
-[ext_resource type="Texture2D" path="res://assets/art/tulips.png" id="23_tulips"]
-[ext_resource type="Texture2D" path="res://assets/art/flower_purple.png" id="24_flower_purple"]
-[ext_resource type="Texture2D" path="res://assets/art/flower_bush.png" id="25_flower_bush"]
-[ext_resource type="Texture2D" path="res://assets/art/flower_pink.png" id="26_flower_pink"]
-[ext_resource type="Texture2D" path="res://assets/art/bush.png" id="27_bush"]
-[ext_resource type="Script" path="res://scripts/solid_rects.gd" id="28_solid_rects"]
-[ext_resource type="Script" path="res://scripts/door.gd" id="29_door"]
-[ext_resource type="PackedScene" path="res://scenes/Worker.tscn" id="30_Worker"]
+[ext_resource type="PackedScene" path="res://scenes/Crop.tscn" id="3_Crop"]
+[ext_resource type="Texture2D" path="res://assets/art/crop_ready_1.png" id="4_crop_ready_1"]
+[ext_resource type="Texture2D" path="res://assets/art/crop_ready_2.png" id="5_crop_ready_2"]
+[ext_resource type="Texture2D" path="res://assets/art/crop_ready_3.png" id="6_crop_ready_3"]
+[ext_resource type="Texture2D" path="res://assets/art/crop_ready_4.png" id="7_crop_ready_4"]
+[ext_resource type="Texture2D" path="res://assets/art/crop_ready_5.png" id="8_crop_ready_5"]
+[ext_resource type="Texture2D" path="res://assets/art/crop_ready_6.png" id="9_crop_ready_6"]
+[ext_resource type="Texture2D" path="res://assets/art/basket.png" id="10_basket"]
+[ext_resource type="Texture2D" path="res://assets/art/tree_pine.png" id="11_tree_pine"]
+[ext_resource type="PackedScene" path="res://scenes/Prop.tscn" id="12_Prop"]
+[ext_resource type="Texture2D" path="res://assets/art/tree_apple.png" id="13_tree_apple"]
+[ext_resource type="Texture2D" path="res://assets/art/tree.png" id="14_tree"]
+[ext_resource type="Texture2D" path="res://assets/art/tree_orange.png" id="15_tree_orange"]
+[ext_resource type="Texture2D" path="res://assets/art/well.png" id="16_well"]
+[ext_resource type="Texture2D" path="res://assets/art/lavender.png" id="17_lavender"]
+[ext_resource type="Texture2D" path="res://assets/art/beehive.png" id="18_beehive"]
+[ext_resource type="Texture2D" path="res://assets/art/hay.png" id="19_hay"]
+[ext_resource type="Texture2D" path="res://assets/art/lamp.png" id="20_lamp"]
+[ext_resource type="Texture2D" path="res://assets/art/scarecrow.png" id="21_scarecrow"]
+[ext_resource type="Texture2D" path="res://assets/art/flower_yellow.png" id="22_flower_yellow"]
+[ext_resource type="Texture2D" path="res://assets/art/flower_red.png" id="23_flower_red"]
+[ext_resource type="Texture2D" path="res://assets/art/tulips.png" id="24_tulips"]
+[ext_resource type="Texture2D" path="res://assets/art/flower_purple.png" id="25_flower_purple"]
+[ext_resource type="Texture2D" path="res://assets/art/flower_bush.png" id="26_flower_bush"]
+[ext_resource type="Texture2D" path="res://assets/art/flower_pink.png" id="27_flower_pink"]
+[ext_resource type="Texture2D" path="res://assets/art/bush.png" id="28_bush"]
+[ext_resource type="Script" path="res://scripts/solid_rects.gd" id="29_solid_rects"]
+[ext_resource type="Script" path="res://scripts/door.gd" id="30_door"]
+[ext_resource type="PackedScene" path="res://scenes/Worker.tscn" id="31_Worker"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
 size = Vector2(16, 48)
@@ -47,53 +48,47 @@ tile_set = ExtResource("2_garden_tileset")
 [node name="Plots" type="Node2D" parent="."]
 z_index = -1
 
-[node name="Plot1" type="TextureRect" parent="Plots"]
+[node name="Plot1" parent="Plots" instance=ExtResource("3_Crop")]
 offset_left = 96.0
 offset_top = 56.0
 offset_right = 144.0
 offset_bottom = 104.0
-mouse_filter = 2
-texture = ExtResource("3_plot_1")
+ready_texture = ExtResource("4_crop_ready_1")
 
-[node name="Plot2" type="TextureRect" parent="Plots"]
+[node name="Plot2" parent="Plots" instance=ExtResource("3_Crop")]
 offset_left = 192.0
 offset_top = 56.0
 offset_right = 240.0
 offset_bottom = 104.0
-mouse_filter = 2
-texture = ExtResource("4_plot_2")
+ready_texture = ExtResource("5_crop_ready_2")
 
-[node name="Plot3" type="TextureRect" parent="Plots"]
+[node name="Plot3" parent="Plots" instance=ExtResource("3_Crop")]
 offset_left = 288.0
 offset_top = 56.0
 offset_right = 336.0
 offset_bottom = 104.0
-mouse_filter = 2
-texture = ExtResource("5_plot_3")
+ready_texture = ExtResource("6_crop_ready_3")
 
-[node name="Plot4" type="TextureRect" parent="Plots"]
+[node name="Plot4" parent="Plots" instance=ExtResource("3_Crop")]
 offset_left = 96.0
 offset_top = 166.0
 offset_right = 144.0
 offset_bottom = 214.0
-mouse_filter = 2
-texture = ExtResource("6_plot_4")
+ready_texture = ExtResource("7_crop_ready_4")
 
-[node name="Plot5" type="TextureRect" parent="Plots"]
+[node name="Plot5" parent="Plots" instance=ExtResource("3_Crop")]
 offset_left = 192.0
 offset_top = 166.0
 offset_right = 240.0
 offset_bottom = 214.0
-mouse_filter = 2
-texture = ExtResource("7_plot_5")
+ready_texture = ExtResource("8_crop_ready_5")
 
-[node name="Plot6" type="TextureRect" parent="Plots"]
+[node name="Plot6" parent="Plots" instance=ExtResource("3_Crop")]
 offset_left = 288.0
 offset_top = 166.0
 offset_right = 336.0
 offset_bottom = 214.0
-mouse_filter = 2
-texture = ExtResource("8_plot_6")
+ready_texture = ExtResource("9_crop_ready_6")
 
 [node name="Basket" type="TextureRect" parent="."]
 offset_left = 420.0
@@ -101,541 +96,541 @@ offset_top = 84.0
 offset_right = 444.0
 offset_bottom = 108.0
 mouse_filter = 2
-texture = ExtResource("9_basket")
+texture = ExtResource("10_basket")
 
 [node name="Decor" type="Node2D" parent="."]
 y_sort_enabled = true
 
-[node name="Tree1" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree1" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(10, 18)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree2" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree2" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(32, 18)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree3" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree3" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(54, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree4" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree4" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(76, 18)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree5" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree5" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(98, 18)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree6" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree6" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(120, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree7" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree7" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(142, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree8" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree8" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(164, 18)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree9" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree9" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(186, 18)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree10" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree10" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(208, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree11" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree11" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(230, 18)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree12" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree12" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(252, 18)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree13" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree13" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(274, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree14" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree14" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(296, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree15" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree15" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(318, 18)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree16" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree16" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(340, 18)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree17" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree17" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(362, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree18" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree18" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(384, 18)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree19" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree19" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(406, 18)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree20" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree20" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(428, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree21" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree21" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(450, 18)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree22" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree22" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(472, 18)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree23" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree23" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(4, 272)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree24" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree24" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(25, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree25" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree25" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(46, 272)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree26" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree26" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(67, 272)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree27" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree27" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(88, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree28" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree28" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(109, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree29" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree29" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(130, 272)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree30" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree30" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(151, 272)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree31" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree31" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(172, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree32" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree32" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(193, 272)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree33" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree33" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(214, 272)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree34" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree34" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(235, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree35" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree35" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(256, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree36" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree36" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(277, 272)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree37" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree37" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(298, 272)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree38" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree38" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(319, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree39" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree39" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(340, 272)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree40" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree40" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(361, 272)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree41" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree41" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(382, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree42" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree42" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(403, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree43" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree43" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(424, 272)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree44" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree44" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(445, 272)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree45" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree45" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(466, 272)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree46" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree46" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 44)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree47" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree47" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 68)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree48" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree48" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 92)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree49" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree49" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 116)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree50" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree50" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 140)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree51" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree51" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 164)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree52" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree52" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 188)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree53" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree53" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 212)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Tree54" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree54" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(6, 236)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree55" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree55" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(474, 44)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree56" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree56" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(474, 68)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree57" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree57" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(474, 92)
-texture = ExtResource("10_tree_pine")
+texture = ExtResource("11_tree_pine")
 collision_layer = 0
 solid = false
 
-[node name="Tree58" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree58" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(474, 196)
-texture = ExtResource("12_tree_apple")
+texture = ExtResource("13_tree_apple")
 collision_layer = 0
 solid = false
 
-[node name="Tree59" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree59" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(474, 220)
-texture = ExtResource("13_tree")
+texture = ExtResource("14_tree")
 collision_layer = 0
 solid = false
 
-[node name="Tree60" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Tree60" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(474, 244)
-texture = ExtResource("14_tree_orange")
+texture = ExtResource("15_tree_orange")
 collision_layer = 0
 solid = false
 
-[node name="Well" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Well" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(40, 60)
-texture = ExtResource("15_well")
+texture = ExtResource("16_well")
 footprint = Vector2(14, 8)
 
-[node name="Lavender1" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Lavender1" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(22, 70)
-texture = ExtResource("16_lavender")
+texture = ExtResource("17_lavender")
 collision_layer = 0
 solid = false
 
-[node name="Lavender2" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Lavender2" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(58, 64)
-texture = ExtResource("16_lavender")
+texture = ExtResource("17_lavender")
 collision_layer = 0
 solid = false
 
-[node name="Lavender3" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Lavender3" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(24, 86)
-texture = ExtResource("16_lavender")
+texture = ExtResource("17_lavender")
 collision_layer = 0
 solid = false
 
-[node name="Beehive1" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Beehive1" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(392, 44)
-texture = ExtResource("17_beehive")
+texture = ExtResource("18_beehive")
 footprint = Vector2(12, 6)
 
-[node name="Beehive2" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Beehive2" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(410, 44)
-texture = ExtResource("17_beehive")
+texture = ExtResource("18_beehive")
 footprint = Vector2(12, 6)
 
-[node name="Beehive3" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Beehive3" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(428, 44)
-texture = ExtResource("17_beehive")
+texture = ExtResource("18_beehive")
 footprint = Vector2(12, 6)
 
-[node name="Hay" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Hay" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(456, 110)
-texture = ExtResource("18_hay")
+texture = ExtResource("19_hay")
 footprint = Vector2(14, 8)
 
-[node name="Lamp" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Lamp" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(448, 178)
-texture = ExtResource("19_lamp")
+texture = ExtResource("20_lamp")
 footprint = Vector2(6, 4)
 
-[node name="Scarecrow" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Scarecrow" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(264, 100)
-texture = ExtResource("20_scarecrow")
+texture = ExtResource("21_scarecrow")
 collision_layer = 0
 solid = false
 
-[node name="Flower1" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower1" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(28, 112)
-texture = ExtResource("21_flower_yellow")
+texture = ExtResource("22_flower_yellow")
 collision_layer = 0
 solid = false
 
-[node name="Flower2" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower2" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(54, 130)
-texture = ExtResource("22_flower_red")
+texture = ExtResource("23_flower_red")
 collision_layer = 0
 solid = false
 
-[node name="Flower3" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower3" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(30, 154)
-texture = ExtResource("23_tulips")
+texture = ExtResource("24_tulips")
 collision_layer = 0
 solid = false
 
-[node name="Flower4" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower4" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(60, 182)
-texture = ExtResource("24_flower_purple")
+texture = ExtResource("25_flower_purple")
 collision_layer = 0
 solid = false
 
-[node name="Flower5" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower5" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(28, 206)
-texture = ExtResource("25_flower_bush")
+texture = ExtResource("26_flower_bush")
 collision_layer = 0
 solid = false
 
-[node name="Flower6" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower6" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(62, 230)
-texture = ExtResource("26_flower_pink")
+texture = ExtResource("27_flower_pink")
 collision_layer = 0
 solid = false
 
-[node name="Flower7" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower7" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(100, 252)
-texture = ExtResource("21_flower_yellow")
+texture = ExtResource("22_flower_yellow")
 collision_layer = 0
 solid = false
 
-[node name="Flower8" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower8" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(168, 254)
-texture = ExtResource("22_flower_red")
+texture = ExtResource("23_flower_red")
 collision_layer = 0
 solid = false
 
-[node name="Flower9" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower9" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(232, 250)
-texture = ExtResource("23_tulips")
+texture = ExtResource("24_tulips")
 collision_layer = 0
 solid = false
 
-[node name="Flower10" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower10" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(304, 254)
-texture = ExtResource("24_flower_purple")
+texture = ExtResource("25_flower_purple")
 collision_layer = 0
 solid = false
 
-[node name="Flower11" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower11" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(360, 250)
-texture = ExtResource("25_flower_bush")
+texture = ExtResource("26_flower_bush")
 collision_layer = 0
 solid = false
 
-[node name="Flower12" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower12" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(380, 196)
-texture = ExtResource("26_flower_pink")
+texture = ExtResource("27_flower_pink")
 collision_layer = 0
 solid = false
 
-[node name="Flower13" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower13" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(412, 222)
-texture = ExtResource("21_flower_yellow")
+texture = ExtResource("22_flower_yellow")
 collision_layer = 0
 solid = false
 
-[node name="Flower14" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower14" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(378, 236)
-texture = ExtResource("22_flower_red")
+texture = ExtResource("23_flower_red")
 collision_layer = 0
 solid = false
 
-[node name="Flower15" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower15" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(436, 238)
-texture = ExtResource("23_tulips")
+texture = ExtResource("24_tulips")
 collision_layer = 0
 solid = false
 
-[node name="Flower16" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower16" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(372, 74)
-texture = ExtResource("24_flower_purple")
+texture = ExtResource("25_flower_purple")
 collision_layer = 0
 solid = false
 
-[node name="Flower17" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="Flower17" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(366, 100)
-texture = ExtResource("25_flower_bush")
+texture = ExtResource("26_flower_bush")
 collision_layer = 0
 solid = false
 
-[node name="BushPath1" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="BushPath1" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(360, 184)
-texture = ExtResource("27_bush")
+texture = ExtResource("28_bush")
 collision_layer = 0
 solid = false
 
-[node name="BushPath2" parent="Decor" instance=ExtResource("11_Prop")]
+[node name="BushPath2" parent="Decor" instance=ExtResource("12_Prop")]
 position = Vector2(448, 238)
-texture = ExtResource("27_bush")
+texture = ExtResource("28_bush")
 collision_layer = 0
 solid = false
 
 [node name="ScreenBounds" type="StaticBody2D" parent="."]
-script = ExtResource("28_solid_rects")
+script = ExtResource("29_solid_rects")
 
 [node name="Right" type="ColorRect" parent="ScreenBounds"]
 visible = false
@@ -648,7 +643,7 @@ mouse_filter = 2
 collision_layer = 0
 collision_mask = 2
 position = Vector2(472, 136)
-script = ExtResource("29_door")
+script = ExtResource("30_door")
 target_room = &"store"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToStore"]
@@ -659,7 +654,7 @@ shape = SubResource("RectangleShape2D_door")
 [node name="store" type="Marker2D" parent="Spawns"]
 position = Vector2(444, 135)
 
-[node name="Worker" parent="." node_paths=PackedStringArray("plots", "basket") instance=ExtResource("30_Worker")]
+[node name="Worker" parent="." node_paths=PackedStringArray("plots", "basket") instance=ExtResource("31_Worker")]
 position = Vector2(240, 135)
 plots = NodePath("../Plots")
 basket = NodePath("../Basket")

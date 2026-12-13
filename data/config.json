@@ -5,6 +5,9 @@
 	"door": {
 		"travel_time": 2.0
 	},
+	"crops": {
+		"stage_time": 10.0
+	},
 	"worker": {
 		"move_speed": 60.0,
 		"harvest_time": 3.0,

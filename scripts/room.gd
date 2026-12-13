@@ -19,3 +19,11 @@ func get_spawn_position(from_room: StringName) -> Vector2:
 		push_warning("Room %s has no spawn for '%s'" % [room_id, from_room])
 		return global_position + Vector2(240, 135)
 	return marker.global_position
+
+
+## Called by Main as the camera arrives at / leaves this room. A
+## CanvasModulate tints the whole canvas, not just its room, so a room's own
+## ambience (the store's warm dim light) is only on while it's on screen.
+func set_current(current: bool) -> void:
+	for node in find_children("*", "CanvasModulate", false, false):
+		(node as CanvasModulate).visible = current

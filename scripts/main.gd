@@ -18,6 +18,7 @@ func _ready() -> void:
 		for door in room.get_doors():
 			door.player_entered.connect(_on_door_entered)
 	_camera.global_position = _rooms[_current_room].global_position
+	_update_ambience()
 	_day_cycle.phase_changed.connect(_on_phase_changed)
 	_day_cycle.start()
 
@@ -29,6 +30,11 @@ func _on_phase_changed(phase: DayCycle.Phase, _day: int) -> void:
 	var is_day := phase == DayCycle.Phase.DAY
 	(store.get_node("DoorToOutside") as OutsideDoor).set_open(is_day)
 	(store.get_node("CustomerSpawner") as CustomerSpawner).spawning_enabled = is_day
+
+
+func _update_ambience() -> void:
+	for id: StringName in _rooms:
+		(_rooms[id] as Room).set_current(id == _current_room)
 
 
 func _on_door_entered(door: Door) -> void:
@@ -57,6 +63,7 @@ func _travel_to(target: StringName) -> void:
 	_player.global_position = room.get_spawn_position(from)
 	_player.reset_physics_interpolation()
 	_camera.global_position = room.global_position
+	_update_ambience()
 
 	var fade_in := create_tween()
 	fade_in.tween_property(_fader, "color:a", 0.0, half)

@@ -2,12 +2,13 @@ class_name Worker
 extends CharacterBody2D
 ## Generic staff member (design doc §10: all staff are workers, each hire
 ## has one rolled trait). Current job (prototype): garden plot loop - walk
-## to a free plot, harvest, walk to the basket, deposit (adds herbs to the
-## Inventory), repeat. Moves in straight lines (the garden has no interior
+## to a ripe (READY) crop no other worker has claimed, harvest it (which
+## replants it), walk to the basket, deposit (adds herbs to the Inventory),
+## repeat. With no ripe crop free it waits where it is until one ripens. Moves in straight lines (the garden has no interior
 ## obstacles) and collides with walls only; workers pass through each other.
 ## Traits come from data/config.json "worker.traits".
 
-enum State { WALK_TO_PLOT, HARVEST, WALK_TO_BASKET, DEPOSIT }
+enum State { WAIT_FOR_CROP, WALK_TO_PLOT, HARVEST, WALK_TO_BASKET, DEPOSIT }
 
 const ARRIVE_DISTANCE := 1.0
 
@@ -15,7 +16,7 @@ const ARRIVE_DISTANCE := 1.0
 ## workers so they spread out over the plots.
 static var _plot_claims: Dictionary = {}
 
-## Parent node whose Control children (plot sprites) are the plots.
+## Parent node whose Crop children are the plots.
 @export var plots: Node
 ## Control (basket sprite) the worker deposits into.
 @export var basket: Control
@@ -31,7 +32,7 @@ var _deposit_time: float
 var _herbs_per_trip: int
 var _target := Vector2.ZERO
 var _wait_left := 0.0
-var _plot: Control
+var _plot: Crop
 
 @onready var _body: ColorRect = $Body
 
@@ -74,12 +75,16 @@ func _exit_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	match state:
+		State.WAIT_FOR_CROP:
+			if _find_ripe_plot():
+				_enter_state(State.WALK_TO_PLOT)
 		State.WALK_TO_PLOT:
 			if _step_toward_target():
 				_enter_state(State.HARVEST)
 		State.HARVEST:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
+				_plot.harvest()
 				_enter_state(State.WALK_TO_BASKET)
 		State.WALK_TO_BASKET:
 			if _step_toward_target():
@@ -95,7 +100,12 @@ func _enter_state(new_state: State) -> void:
 	velocity = Vector2.ZERO
 	match state:
 		State.WALK_TO_PLOT:
-			_target = _rect_center(_pick_plot())
+			_plot = _find_ripe_plot()
+			if _plot == null:
+				state = State.WAIT_FOR_CROP
+				return
+			_plot_claims[_plot] = self
+			_target = _rect_center(_plot)
 		State.HARVEST:
 			_wait_left = _harvest_time
 		State.WALK_TO_BASKET:
@@ -121,25 +131,17 @@ func _step_toward_target() -> bool:
 	return false
 
 
-## Random plot no other worker has claimed, avoiding the last one used if
-## possible. If every plot is claimed, any plot (workers just share it).
-func _pick_plot() -> Control:
-	var all: Array[Control] = []
-	var free: Array[Control] = []
+## A random ripe crop no other worker has claimed, or null if none.
+func _find_ripe_plot() -> Crop:
+	var ripe: Array[Crop] = []
 	for child in plots.get_children():
-		var rect := child as Control
-		if rect == null:
+		var crop := child as Crop
+		if crop == null or not crop.is_ready():
 			continue
-		all.append(rect)
-		var holder: Variant = _plot_claims.get(rect)
+		var holder: Variant = _plot_claims.get(crop)
 		if holder == null or not is_instance_valid(holder) or holder == self:
-			free.append(rect)
-	var pool := free if not free.is_empty() else all
-	if pool.size() > 1:
-		pool.erase(_plot)
-	_plot = pool.pick_random()
-	_plot_claims[_plot] = self
-	return _plot
+			ripe.append(crop)
+	return ripe.pick_random() if not ripe.is_empty() else null
 
 
 func _release_plot() -> void:
