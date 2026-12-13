@@ -1,7 +1,9 @@
 class_name Crop
 extends TextureRect
 ## A garden plot: a tilled soil bed that a worker plants with a 3x3 grid of
-## one crop. Starts EMPTY; once planted it grows SEED -> GROWING -> READY,
+## one herb type (Inventory.herb_types: Mint, Root...; its "crop" texture
+## is the mature plant). Starts EMPTY; once planted it grows
+## SEED -> GROWING -> READY,
 ## crops.stage_time seconds per stage (data/config.json). Ready plants
 ## rustle until a worker harvests them, which leaves the bed EMPTY again.
 
@@ -14,10 +16,12 @@ const SWAY_PERIOD := 1.2  # seconds per full rustle
 
 @export var sprout_texture: Texture2D
 @export var growing_texture: Texture2D
-## The mature crop (cabbage, corn...).
+## The mature crop when the planted herb type has no "crop" texture.
 @export var ready_texture: Texture2D
 
 var stage: Stage = Stage.EMPTY
+## Herb type id growing here ("" while empty).
+var herb := ""
 
 var _stage_time: float
 var _elapsed := 0.0
@@ -40,16 +44,24 @@ func is_ready() -> bool:
 	return stage == Stage.READY
 
 
-## Sows the bed (a worker finished planting).
-func plant() -> void:
+## Sows the bed with a herb type (a worker finished planting).
+func plant(herb_id: String) -> void:
+	herb = herb_id
+	var crop_path: String = Inventory.type_info(herb_id).get("crop", "")
+	if crop_path != "":
+		ready_texture = load(crop_path)
 	_elapsed = 0.0
 	_set_stage(Stage.SEED)
 
 
-## Picks the crop (a worker finished harvesting): the bed is left empty.
-func harvest() -> void:
+## Picks the crop (a worker finished harvesting), leaving the bed empty;
+## returns the herb type that was growing.
+func harvest() -> String:
+	var picked := herb
+	herb = ""
 	_elapsed = 0.0
 	_set_stage(Stage.EMPTY)
+	return picked
 
 
 func _process(delta: float) -> void:

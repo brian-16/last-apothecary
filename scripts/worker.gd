@@ -4,8 +4,10 @@ extends CharacterBody2D
 ## has one rolled trait). Current job (prototype): tending the garden plots.
 ## Whenever it's free it takes the best job no other worker has claimed:
 ##  1. a ripe (READY) crop: harvest it (the bed is left empty), carry the
-##     herbs to the basket and deposit them (adds to the Inventory);
-##  2. an empty bed: plant it (seeds are conjured for now);
+##     herbs to the basket and deposit them (adds that herb type, e.g.
+##     "Mint", to the Inventory);
+##  2. an empty bed: plant it with a random herb type (seeds are conjured
+##     for now);
 ##  3. nothing to do: wander about the farm beds, pausing now and then, and
 ##     drop the stroll the moment a job turns up.
 ## Moves in straight lines (no colliding obstacles among the beds) and
@@ -41,6 +43,7 @@ var _target := Vector2.ZERO
 var _wait_left := 0.0
 var _plot: Crop
 var _job: Job = Job.NONE
+var _carrying := ""  # herb type picked at the last harvest
 
 @onready var _body: ColorRect = $Body
 
@@ -102,13 +105,16 @@ func _physics_process(delta: float) -> void:
 		State.PLANT:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
-				_plot.plant()
+				var herb := Inventory.random_type(Inventory.HERB)
+				_plot.plant(herb)
+				print("Worker planted %s in %s" % [herb, _plot.name])
 				_release_plot()
 				_choose_task()
 		State.HARVEST:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
-				_plot.harvest()
+				_carrying = _plot.harvest()
+				print("Worker harvested %s from %s" % [_carrying, _plot.name])
 				_enter_state(State.WALK_TO_BASKET)
 		State.WALK_TO_BASKET:
 			if _step_toward_target():
@@ -158,7 +164,7 @@ func _enter_state(new_state: State) -> void:
 			_release_plot()
 			_target = _rect_center(basket)
 		State.DEPOSIT:
-			Inventory.add("herb", _herbs_per_trip)
+			Inventory.add(_carrying if _carrying != "" else Inventory.HERB, _herbs_per_trip)
 			_wait_left = _deposit_time
 
 

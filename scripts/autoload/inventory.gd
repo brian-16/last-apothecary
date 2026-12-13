@@ -1,88 +1,82 @@
 extends Node
-## Shop-wide item counts (herbs, potions, seeds...). Starting counts come
-## from data/config.json "inventory.starting".
-## Potions come in several types (data/config.json "potions": id, name,
-## icon), each counted as its own item. A recipe output of POTION means
-## "one potion of a random type".
+## Shop-wide item counts. Starting counts come from data/config.json
+## "inventory.starting".
+##
+## Herbs and potions are categories with several concrete types
+## (data/config.json "herbs" and "potions": [{id, name, ...}]), each type
+## counted as its own item, e.g. {"Mint": 2, "Root": 1, "red_potion": 1}.
+## The category name stands for "any type" wherever an item is named:
+##  - count("herb") is the total of all herb types;
+##  - remove_all({"herb": 1}) takes one herb of whichever type is most
+##    plentiful (recipe inputs);
+##  - add("potion") adds a potion of a random type (recipe outputs).
 
 signal changed(item: String, count: int)
 
+const HERB := "herb"
 const POTION := "potion"
 
-## [{id, name, icon}] from config, in display order.
+## Category name -> [{id, name, ...}] from config, in display order.
+var categories: Dictionary = {}
+var herb_types: Array[Dictionary] = []
 var potion_types: Array[Dictionary] = []
 
-var _items: Dictionary = {}  # item name -> count
+var _items: Dictionary = {}  # concrete item id -> count
 
 
 func _ready() -> void:
+	herb_types = _load_types("herbs")
+	potion_types = _load_types("potions")
+	categories = {HERB: herb_types, POTION: potion_types}
 	var starting: Variant = Config.get_value("inventory.starting", {})
 	if starting is Dictionary:
 		for item: String in starting:
 			_items[item] = int(starting[item])
-	var types: Variant = Config.get_value("potions", [])
-	if types is Array:
-		for entry: Variant in types:
-			if entry is Dictionary and entry.has("id"):
-				potion_types.append(entry)
+
+
+func is_category(item: String) -> bool:
+	return categories.has(item)
 
 
 func count(item: String) -> int:
+	if is_category(item):
+		var total := 0
+		for type: Dictionary in categories[item]:
+			total += int(_items.get(type.id, 0))
+		return total
 	return _items.get(item, 0)
 
 
+## Adds amount of item; a category adds that many random types.
 func add(item: String, amount := 1) -> void:
+	if is_category(item):
+		for i in amount:
+			var id := random_type(item)
+			if id != "":
+				add(id)
+		return
 	_items[item] = count(item) + amount
 	changed.emit(item, _items[item])
 
 
-## Adds a recipe's outputs ({item: amount}); each POTION becomes a potion
-## of a random type. Returns the items actually added.
+## Adds a recipe's outputs ({item: amount}), resolving categories to random
+## types. Returns the concrete items added ({id: amount}).
 func add_outputs(outputs: Dictionary) -> Dictionary:
 	var added := {}
 	for item: String in outputs:
 		for i in int(outputs[item]):
-			var real_item := random_potion() if item == POTION else item
-			if real_item == "":
+			var id := random_type(item) if is_category(item) else item
+			if id == "":
 				continue
-			add(real_item)
-			added[real_item] = int(added.get(real_item, 0)) + 1
+			add(id)
+			added[id] = int(added.get(id, 0)) + 1
 	return added
 
 
-## A random potion type id, or "" if none are configured.
-func random_potion() -> String:
-	return potion_types.pick_random().id if not potion_types.is_empty() else ""
-
-
-## Potions in stock, all types together.
-func potion_count() -> int:
-	var total := 0
-	for type in potion_types:
-		total += count(type.id)
-	return total
-
-
-## Removes one potion of a random type in stock; returns its id, or "" if
-## there are none.
-func take_potion() -> String:
-	var in_stock: Array[String] = []
-	for type in potion_types:
-		if count(type.id) > 0:
-			in_stock.append(type.id)
-	if in_stock.is_empty():
-		return ""
-	var id: String = in_stock.pick_random()
-	remove_all({id: 1})
-	return id
-
-
-## Display name for an item: a potion type's configured name, else the id.
-func display_name(item: String) -> String:
-	for type in potion_types:
-		if type.id == item:
-			return type.name
-	return item
+## A random type id of a category, or "" if it has none.
+func random_type(category: String) -> String:
+	var types: Array = categories.get(category, [])
+	return types.pick_random().id if not types.is_empty() else ""
 
 
 ## True if every item in costs ({item: amount}) is available.
@@ -99,8 +93,8 @@ func remove_all(costs: Dictionary) -> bool:
 	if not has_all(costs):
 		return false
 	for item: String in costs:
-		_items[item] = count(item) - int(costs[item])
-		changed.emit(item, _items[item])
+		for i in int(costs[item]):
+			_remove_one(_most_plentiful(item) if is_category(item) else item)
 	return true
 
 
@@ -110,3 +104,44 @@ func first_missing(costs: Dictionary) -> String:
 		if count(item) < int(costs[item]):
 			return item
 	return ""
+
+
+## Display name: a type's configured name, else the item id capitalized.
+func display_name(item: String) -> String:
+	for types: Array in categories.values():
+		for type: Dictionary in types:
+			if type.id == item:
+				return type.get("name", item)
+	return item.capitalize()
+
+
+## The config entry for a type id, or {} if it isn't one.
+func type_info(id: String) -> Dictionary:
+	for types: Array in categories.values():
+		for type: Dictionary in types:
+			if type.id == id:
+				return type
+	return {}
+
+
+func _remove_one(item: String) -> void:
+	_items[item] = count(item) - 1
+	changed.emit(item, _items[item])
+
+
+func _most_plentiful(category: String) -> String:
+	var best := ""
+	for type: Dictionary in categories[category]:
+		if best == "" or count(type.id) > count(best):
+			best = type.id
+	return best
+
+
+func _load_types(key: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var types: Variant = Config.get_value(key, [])
+	if types is Array:
+		for entry: Variant in types:
+			if entry is Dictionary and entry.has("id"):
+				out.append(entry)
+	return out

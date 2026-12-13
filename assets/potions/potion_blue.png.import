@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cc3u54v5si4nv"
-path="res://.godot/imported/potion_blue.png-3cdc6fedfb9adbe0aa69a2bef8f0aabf.ctex"
+uid="uid://bef5squ54875f"
+path="res://.godot/imported/potion_blue.png-d0103e5ebf9a1046dd3a48bada9fc63c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/potion_blue.png"
-dest_files=["res://.godot/imported/potion_blue.png-3cdc6fedfb9adbe0aa69a2bef8f0aabf.ctex"]
+source_file="res://assets/potions/potion_blue.png"
+dest_files=["res://.godot/imported/potion_blue.png-d0103e5ebf9a1046dd3a48bada9fc63c.ctex"]
 
 [params]
 

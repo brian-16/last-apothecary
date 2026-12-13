@@ -90,33 +90,35 @@ DOOR_SHAPE = '[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]\
 
 # --- Store ---------------------------------------------------------------------
 
-# The store isn't a plain box: the walls jut in at three corners (a wall
-# block's top shows as wall-top tiles, its south side as wall face), and the
-# bottom wall is recessed into a dining alcove on the customer side.
-STORE_NOTCHES_TOP = (range(1, 5), range(22, 26))  # cols; wall down to row 3 (y 64)
-STORE_NOTCH_BOTTOM_LEFT = (range(1, 6), range(13, 16))  # cols, rows: x 16..96, y 208..256
+# Store layout: a long bar runs down the left (x 128..144, y 32..208) with
+# the staff area behind it (garden door, Cauldron, Seed Forge, Display
+# Shelf) and a passage below its end (y 208..256). The right is open floor
+# for customers. The room isn't a plain box: the wall juts in at the top
+# right corner (a wall block's top shows as wall-top tiles, its south side
+# as wall face), and the bottom wall steps up to frame a dining alcove.
+STORE_NOTCH_TOP_RIGHT = range(22, 26)  # cols; wall down to row 3 (y 64)
 STORE_BOTTOM_WALL_DEEP = range(16, 20)  # cols whose bottom wall is 3 rows (y 224..)
+BAR_X = 128             # bar footprint x 128..144
+BAR_TOP, BAR_BOTTOM = 32, 208
+SPOT_X = 156            # customers queue just right of the bar
 
 
 def store_cells() -> dict:
     c = {}
     for y in range(ROWS):
         for x in range(COLS):
-            notch_top = any(x in cols for cols in STORE_NOTCHES_TOP)
             if x >= 27:
                 t = art.STORE_COBBLE
             elif y == 0 or y == ROWS - 1 or x in (0, 26):
                 t = art.STORE_THRESHOLD if (x in (0, 26) and y in DOOR_ROWS) else art.STORE_WALL_TOP
-            elif notch_top and y <= 3:
+            elif x in STORE_NOTCH_TOP_RIGHT and y <= 3:
                 t = art.STORE_WALL_FACE if y == 3 else art.STORE_WALL_TOP
             elif y == 1:
                 t = art.STORE_WALL_FACE
-            elif x in STORE_NOTCH_BOTTOM_LEFT[0] and y in STORE_NOTCH_BOTTOM_LEFT[1]:
-                t = art.STORE_WALL_TOP
             elif x in STORE_BOTTOM_WALL_DEEP and y >= 14:
                 t = art.STORE_WALL_TOP
-            elif 16 <= x <= 21 and 2 <= y <= 13:
-                t = art.STORE_FLOOR_STONE   # customer area around the rug
+            elif 9 <= x <= 12 and 2 <= y <= 13:
+                t = art.STORE_FLOOR_STONE   # the queue along the bar
             elif 20 <= x <= 25 and y >= 13:
                 t = art.STORE_FLOOR_DARK    # dining alcove
             else:
@@ -140,13 +142,13 @@ def build_store() -> None:
            "color = Color(0.56, 0.42, 0.34, 1)")
     s.node('[node name="Lights" type="Node2D" parent="."]')
     for name, x, y, scale, energy in (
-            ("CauldronFire", 192, 200, 1.6, 0.75),
-            ("ForgeFire", 192, 52, 1.3, 0.55),
-            ("CounterCandleUpper", 248, 72, 1.2, 0.5),
-            ("CounterCandleLower", 248, 220, 1.2, 0.5),
+            ("CauldronFire", 56, 200, 1.6, 0.75),
+            ("ForgeFire", 40, 76, 1.3, 0.55),
+            ("DisplayGlow", 94, 34, 1.0, 0.5),
+            ("BarCandleUpper", 136, 80, 1.2, 0.5),
+            ("BarCandleLower", 136, 176, 1.2, 0.5),
             ("DoorLantern", 400, 136, 1.2, 0.5),
-            ("HangingLampStaff", 96, 40, 1.0, 0.5),
-            ("HangingLampQueue", 304, 40, 1.0, 0.5),
+            ("HangingLampFloor", 216, 40, 1.1, 0.5),
             ("HangingLampCorner", 384, 72, 1.0, 0.5),
             ("DiningAlcove", 364, 236, 1.1, 0.45),
             ("SconceTop", 14, 64, 0.8, 0.45),
@@ -156,29 +158,28 @@ def build_store() -> None:
                f"energy = {energy}", 'texture = SubResource("GradientTexture2D_light")',
                f"texture_scale = {scale}")
 
-    # Rug under the customer queue (counter spots at x=268, y 48..216).
+    # Rug along the customer queue (counter spots at x=SPOT_X, y 56..176).
     s.node('[node name="Rug" type="Sprite2D" parent="."]', "z_index = -1",
-           "position = Vector2(254, 34)", f'texture = {s.tex("rug")}', "centered = false")
+           f"position = Vector2({BAR_X + 18}, 36)", f'texture = {s.tex("rug")}', "centered = false")
+    # Where the player stands behind the bar to serve.
     s.node('[node name="CashierSpot" type="ColorRect" parent="."]', "z_index = -1",
-           "offset_left = 224.0", "offset_top = 64.0", "offset_right = 240.0", "offset_bottom = 80.0",
+           "offset_left = 104.0", "offset_top = 112.0", "offset_right = 120.0", "offset_bottom = 128.0",
            "mouse_filter = 2", "color = Color(0.9, 0.75, 0.2, 0.6)")
 
-    # Counter: a column of bar-top segments (Y-sorted individually) raised
-    # COUNTER_HEIGHT above their footprint, with the front panel on the last
-    # segment of each half. Footprints x 240..256, y 32..112 and 160..256.
-    s.node('[node name="Counter" type="StaticBody2D" parent="."]', "y_sort_enabled = true")
-    s.node('[node name="UpperShape" type="CollisionShape2D" parent="Counter"]',
-           "position = Vector2(248, 72)", 'shape = SubResource("RectangleShape2D_counter_upper")')
-    s.node('[node name="LowerShape" type="CollisionShape2D" parent="Counter"]',
-           "position = Vector2(248, 208)", 'shape = SubResource("RectangleShape2D_counter_lower")')
+    # The bar: a column of bar-top segments (Y-sorted individually) raised
+    # COUNTER_HEIGHT above their footprint, the front panel on the last one.
+    # It meets the back wall, so the only way around is the passage below.
     h = art.COUNTER_HEIGHT
-    for half, (top, bottom) in (("Upper", (32, 112)), ("Lower", (160, 256))):
-        bottoms = list(range(top + 16, bottom + 1, 16))
-        for i, b in enumerate(bottoms):
-            tex = "counter_end" if b == bottom else "counter_mid"
-            s.node(f'[node name="{half}{i + 1}" type="Sprite2D" parent="Counter"]',
-                   f"position = Vector2(240, {b})", f"texture = {s.tex(tex)}", "centered = false",
-                   f"offset = Vector2(0, {-(16 + h)})")
+    s.node('[node name="Counter" type="StaticBody2D" parent="."]', "y_sort_enabled = true")
+    s.node('[node name="BarShape" type="CollisionShape2D" parent="Counter"]',
+           f"position = Vector2({BAR_X + 8}, {(BAR_TOP + BAR_BOTTOM) // 2})",
+           'shape = SubResource("RectangleShape2D_bar")')
+    bottoms = list(range(BAR_TOP + 16, BAR_BOTTOM + 1, 16))
+    for i, b in enumerate(bottoms):
+        tex = "counter_end" if b == BAR_BOTTOM else "counter_mid"
+        s.node(f'[node name="Bar{i + 1}" type="Sprite2D" parent="Counter"]',
+               f"position = Vector2({BAR_X}, {b})", f"texture = {s.tex(tex)}", "centered = false",
+               f"offset = Vector2(0, {-(16 + h)})")
     light = (
         '[sub_resource type="Gradient" id="Gradient_light"]\n'
         'offsets = PackedFloat32Array(0, 0.35, 1)\n'
@@ -186,25 +187,22 @@ def build_store() -> None:
         '[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]\n'
         'gradient = SubResource("Gradient_light")\nwidth = 128\nheight = 128\n'
         'fill = 1\nfill_from = Vector2(0.5, 0.5)\nfill_to = Vector2(0.5, 0)')
-    counter_shapes = (
-        '[sub_resource type="RectangleShape2D" id="RectangleShape2D_counter_upper"]\nsize = Vector2(16, 80)\n\n'
-        '[sub_resource type="RectangleShape2D" id="RectangleShape2D_counter_lower"]\nsize = Vector2(16, 96)')
+    counter_shapes = ('[sub_resource type="RectangleShape2D" id="RectangleShape2D_bar"]\n'
+                      f'size = Vector2(16, {BAR_BOTTOM - BAR_TOP})')
 
     s.node('[node name="Decor" type="Node2D" parent="."]', "y_sort_enabled = true")
     d = "Decor"
-    # On the counter top (drawn just after their segment).
-    for name, tex, b in (("Mug1", "mug", 64), ("Candle1", "candle", 96),
-                         ("Mug2", "mug", 192), ("Candle2", "candle", 240)):
-        s.prop(d, name, tex, 248, b + 0.5, lift=h + 4.5)
+    # On the bar top (drawn just after their segment).
+    for name, tex, b in (("Mug1", "mug", 80), ("Candle1", "candle", 128), ("Mug2", "mug", 176)):
+        s.prop(d, name, tex, BAR_X + 8, b + 0.5, lift=h + 4.5)
     # Wall decor (non-solid; origin = base of the wall face it hangs on:
-    # y 32 for the back wall, y 64 for the jutting corner blocks).
+    # y 32 for the back wall, y 64 for the jutting corner block).
     for name, tex, x, y in (
-            ("BannerStaff", "banner_red", 28, 64),
-            ("LampStaff", "hanging_lamp", 96, 32),
-            ("WindowStaff", "window", 192, 32),
-            ("Board", "board", 280, 32),
-            ("LampQueue", "hanging_lamp", 304, 32),
-            ("WindowQueue", "window", 336, 32),
+            ("WindowFloor", "window", 184, 32),
+            ("LampFloor", "hanging_lamp", 216, 32),
+            ("Board", "board", 264, 32),
+            ("BannerFloor", "banner_red", 296, 32),
+            ("WindowCorner", "window", 328, 32),
             ("BannerCornerGreen", "banner_green", 366, 64),
             ("LampCorner", "hanging_lamp", 384, 64),
             ("BannerCornerRed", "banner_red", 402, 64),
@@ -216,27 +214,31 @@ def build_store() -> None:
 
     # Furniture: (name, texture, x, base y, footprint). Footprints cover only
     # the bottom of each piece, so characters walk behind its upper part.
-    # Customer side pieces stay clear of the straight lanes customers walk
-    # from the door (400, 135) to the counter spots (268, 48..216).
+    # Customer-side pieces stay clear of the straight lanes customers walk
+    # from the door (400, 151) to the counter spots (SPOT_X, 56..176).
     for name, tex, x, y, fp in (
-            # Staff side: shelving along the back wall and behind the counter.
-            ("Cabinet", "cabinet", 112, 40, (30, 8)),
-            ("WineRack", "wine_rack", 152, 40, (30, 8)),
-            ("BottleShelf", "shelf", 224, 40, (30, 8)),       # behind the cashier spot
-            ("SwordRack", "sword_rack", 56, 72, (30, 6)),     # against the jutting corner
-            ("Armor", "armor", 88, 72, (10, 6)),
-            ("StaffTable", "table_set", 56, 98, (44, 8)),      # table and chairs by the garden door
+            # Behind the bar.
+            ("BottleShelf", "shelf", 40, 40, (30, 8)),
             ("PlantDoorTop", "plant", 24, 108, (10, 6)),
             ("PlantDoorBottom", "plant_tall", 24, 176, (10, 6)),
-            ("BarrelRack", "barrel_rack", 40, 206, (30, 8)),  # against the bottom-left block
-            ("BarrelStack", "barrels", 116, 256, (30, 12)),
-            ("Crate", "crate", 142, 256, (14, 8)),
-            ("Hutch", "hutch", 224, 256, (30, 8)),
-            # Customer side.
+            ("BarrelStack", "barrels", 36, 256, (30, 12)),
+            ("Crate", "crate", 96, 256, (14, 8)),
+            # Customer floor: small tables with stools, clutter at the edges.
+            ("TableTopLeft", "table_round", 232, 60, (26, 8)),
+            ("StoolTopLeftA", "stool", 210, 62, (8, 4)),
+            ("StoolTopLeftB", "stool", 254, 62, (8, 4)),
+            ("TableTopMid", "table_round", 300, 64, (26, 8)),
+            ("StoolTopMidA", "stool", 278, 66, (8, 4)),
+            ("StoolTopMidB", "stool", 322, 66, (8, 4)),
             ("CornerTable", "table_round", 384, 90, (26, 8)),
             ("CornerStoolLeft", "stool", 362, 92, (8, 4)),
             ("CornerStoolRight", "stool", 406, 92, (8, 4)),
-            ("PlantByDoor", "plant", 402, 112, (10, 6)),
+            ("PlantByDoorTop", "plant", 402, 112, (10, 6)),
+            ("PlantByDoorBottom", "plant_tall", 402, 186, (10, 6)),
+            ("TableBottomLeft", "table_round", 216, 236, (26, 8)),
+            ("StoolBottomLeftA", "stool", 194, 238, (8, 4)),
+            ("StoolBottomLeftB", "stool", 238, 238, (8, 4)),
+            ("CratesBottom", "crates", 170, 256, (30, 12)),
             ("DiningTable", "table_round", 330, 210, (26, 8)),
             ("DiningStoolLeft", "stool", 308, 212, (8, 4)),
             ("DiningStoolRight", "stool", 352, 212, (8, 4)),
@@ -245,15 +247,22 @@ def build_store() -> None:
             ("CheeseShelf", "cheese_shelf", 304, 222, (30, 8))):
         s.prop(d, name, tex, x, y, fp)
     # A drink on each table.
-    s.prop(d, "MugCorner", "mug", 384, 90.5, lift=14)
-    s.prop(d, "MugDining", "mug", 330, 210.5, lift=14)
+    for name, tex, x, b in (("MugTopLeft", "mug", 232, 60), ("MugTopMid", "mug", 300, 64),
+                            ("MugCorner", "mug", 384, 90), ("MugBottomLeft", "mug", 216, 236),
+                            ("MugDining", "mug", 330, 210)):
+        s.prop(d, name, tex, x, b + 0.5, lift=14)
     s.prop(d, "CandleAlcove", "candle", 354, 254.5, lift=12)
 
+    # The Display Shelf: brewed potions are stocked here (F) and sold from it.
+    s.node(f'[node name="PotionDisplay" parent="." '
+           f'instance={s.res("PackedScene", "res://scenes/PotionDisplay.tscn")}]',
+           "position = Vector2(94, 44)")
+
     station = s.res("PackedScene", "res://scenes/Station.tscn")
-    s.node(f'[node name="SeedForge" parent="." instance={station}]', "position = Vector2(192, 56)",
+    s.node(f'[node name="SeedForge" parent="." instance={station}]', "position = Vector2(40, 80)",
            'job_name = "Fuse"', 'config_key = "seed_forge"', 'book_title = "Seed Forge Book"',
            f'texture = {s.tex("seed_forge")}')
-    s.node(f'[node name="Cauldron" parent="." instance={station}]', "position = Vector2(192, 206)",
+    s.node(f'[node name="Cauldron" parent="." instance={station}]', "position = Vector2(56, 208)",
            'job_name = "Brew"', 'config_key = "cauldron"', 'book_title = "Cauldron Book"',
            f'texture = {s.tex("cauldron")}')
 
@@ -279,8 +288,8 @@ def build_store() -> None:
     s.node('[node name="Spawns" type="Node2D" parent="."]')
     s.node('[node name="garden" type="Marker2D" parent="Spawns"]', "position = Vector2(36, 135)")
     s.node('[node name="CounterSpots" type="Node2D" parent="."]')
-    for i, y in enumerate((72, 48, 96, 168, 192, 216), start=1):
-        s.node(f'[node name="Spot{i}" type="Marker2D" parent="CounterSpots"]', f"position = Vector2(268, {y})")
+    for i, y in enumerate((128, 104, 152, 80, 176, 56), start=1):
+        s.node(f'[node name="Spot{i}" type="Marker2D" parent="CounterSpots"]', f"position = Vector2({SPOT_X}, {y})")
     s.node('[node name="Customers" type="Node2D" parent="."]', "y_sort_enabled = true")
     s.node('[node name="CustomerSpawner" type="Node2D" parent="." '
            'node_paths=PackedStringArray("door", "counter_spots", "customers_parent")]',
@@ -292,9 +301,10 @@ def build_store() -> None:
     for name, y in (("DoorFront", 151), ("Inside", 151), ("Exit", 302)):
         x = -56 if name == "Inside" else 0
         s.node(f'[node name="{name}" type="Marker2D" parent="CustomerSpawner"]', f"position = Vector2({x}, {y})")
-    s.node('[node name="CounterService" type="Node" parent="." node_paths=PackedStringArray("customers_parent")]',
+    s.node('[node name="CounterService" type="Node" parent="." '
+           'node_paths=PackedStringArray("customers_parent", "display")]',
            f'script = {s.res("Script", "res://scripts/counter_service.gd")}',
-           'customers_parent = NodePath("../Customers")')
+           'customers_parent = NodePath("../Customers")', 'display = NodePath("../PotionDisplay")')
 
     (ROOT / "scenes" / "Store.tscn").write_text(s.text(DOOR_SHAPE + "\n\n" + counter_shapes + "\n\n" + light), newline="\n")
 

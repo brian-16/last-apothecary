@@ -63,25 +63,41 @@
 	"inventory": {
 		"starting": {
 			"gold": 0,
-			"herb": 0,
 			"seed": 0
 		}
 	},
+	"herbs": [
+		{
+			"id": "Mint",
+			"name": "Mint",
+			"crop": "res://assets/art/crop_ready_1.png"
+		},
+		{
+			"id": "Root",
+			"name": "Root",
+			"crop": "res://assets/art/crop_ready_3.png"
+		},
+		{
+			"id": "Bloom",
+			"name": "Bloom",
+			"crop": "res://assets/art/crop_ready_4.png"
+		}
+	],
 	"potions": [
 		{
 			"id": "red_potion",
 			"name": "Red Potion",
-			"icon": "res://assets/art/potion_red.png"
+			"icon": "res://assets/potions/potion_red.png"
 		},
 		{
 			"id": "green_potion",
 			"name": "Green Potion",
-			"icon": "res://assets/art/potion_green.png"
+			"icon": "res://assets/potions/potion_green.png"
 		},
 		{
 			"id": "blue_potion",
 			"name": "Blue Potion",
-			"icon": "res://assets/art/potion_blue.png"
+			"icon": "res://assets/potions/potion_blue.png"
 		}
 	],
 	"hiring": {

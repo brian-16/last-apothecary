@@ -2,11 +2,15 @@ class_name CounterService
 extends Node
 ## Serving walk-ins at the counter. When the player presses "interact"
 ## within customers.serve_range of a customer waiting at the counter,
-## sell them a potion (any type in stock): -1 potion, +gold (potion_price x the customer's
-## price multiplier). With no potions in stock the customer keeps waiting.
+## sell them a potion off the Display Shelf (one physical potion of any
+## stocked type): +gold (potion_price x the customer's price multiplier).
+## Potions still in the Inventory can't be sold until they're stocked; with
+## an empty shelf the customer keeps waiting.
 
 ## Parent node holding the Customer instances.
 @export var customers_parent: Node
+## Where sold potions come from.
+@export var display: PotionDisplay
 
 var _serve_range: float
 var _potion_price: int
@@ -30,9 +34,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if customer == null:
 		return
 	get_viewport().set_input_as_handled()
-	var potion := Inventory.take_potion()
+	var potion := display.take_potion() if display else ""
 	if potion == "":
-		print("Out of stock!")
+		print("The display shelf is empty - stock it first (F at the shelf)")
 		return
 	var price := roundi(_potion_price * customer.price_multiplier)
 	Inventory.add("gold", price)

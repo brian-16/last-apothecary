@@ -229,7 +229,25 @@ def build_potions() -> None:
     for name, box in POTION_ICONS.items():
         im = sheet.crop(box)
         w = max(1, round(im.width * POTION_ICON_HEIGHT / im.height))
-        save(name, shrink(im, (w, POTION_ICON_HEIGHT)))
+        shrink(im, (w, POTION_ICON_HEIGHT)).save(POTION_SHEET.parent / f"{name}.png")
+
+
+def build_display_table() -> None:
+    """A long plain table for the potion display: the Tavern B-01 table with
+    its middle third repeated so three potion slots fit on top."""
+    src = crop("Tavern/tile-B-01.png", (576, 0, 672, 96))
+    # Drop the grey floor shadow under the table top.
+    px = src.load()
+    for y in range(src.height):
+        for x in range(src.width):
+            r, g, b, a = px[x, y]
+            if a and max(r, g, b) - min(r, g, b) < 24 and min(r, g, b) > 110:
+                px[x, y] = (0, 0, 0, 0)
+    left, mid, right = (src.crop((x, 0, x + 32, 96)) for x in (0, 32, 64))
+    wide = Image.new("RGBA", (32 * 5, 96))
+    for i, part in enumerate((left, mid, mid, mid, right)):
+        wide.paste(part, (32 * i, 0))
+    save("display_table", shrink(wide, (54, 32)))
 
 
 def build_rug(size: tuple[int, int]) -> None:
@@ -277,6 +295,7 @@ def main() -> None:
     build_plots()
     build_rug((28, 186))
     build_potions()
+    build_display_table()
 
 
 if __name__ == "__main__":

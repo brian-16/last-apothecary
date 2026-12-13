@@ -1,0 +1,44 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/potion_display.gd" id="1_display"]
+[ext_resource type="Texture2D" path="res://assets/art/display_table.png" id="2_table"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_table"]
+size = Vector2(50, 8)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_interact"]
+size = Vector2(60, 28)
+
+[node name="PotionDisplay" type="StaticBody2D"]
+collision_layer = 17
+script = ExtResource("1_display")
+
+[node name="Table" type="Sprite2D" parent="."]
+position = Vector2(-27, -32)
+texture = ExtResource("2_table")
+centered = false
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -4)
+shape = SubResource("RectangleShape2D_table")
+
+[node name="Potions" type="Node2D" parent="."]
+
+[node name="InteractArea" type="Area2D" parent="."]
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="InteractArea"]
+position = Vector2(0, 10)
+shape = SubResource("RectangleShape2D_interact")
+
+[node name="Hint" type="Label" parent="."]
+visible = false
+z_index = 5
+offset_left = -40.0
+offset_top = -14.0
+offset_right = 40.0
+offset_bottom = -2.0
+mouse_filter = 2
+text = "F: stock shelf"
+horizontal_alignment = 1
