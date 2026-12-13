@@ -2,7 +2,7 @@ class_name Crop
 extends TextureRect
 ## A garden plot: one tile of tilled soil holding a single plant of one herb
 ## type (Inventory.herb_types: Mint, Root...; its "crop" texture is the
-## mature plant). The garden has nine in a 3x3 grid. Starts EMPTY; once
+## mature plant). The garden has a row of them on each terrace. Starts EMPTY; once
 ## planted it grows
 ## SEED -> GROWING -> READY,
 ## crops.stage_time seconds per stage (data/config.json). Ready plants

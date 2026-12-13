@@ -168,6 +168,25 @@ def grass_index(n, e, s, w, ne, se, sw, nw) -> int:
     return GARDEN_GRASS_BASE + GRASS_SHAPES.index(autotile_quarters(n, e, s, w, ne, se, sw, nw))
 
 
+# Terraced garden tiles, after the grass shapes in the garden atlas: the
+# soil of each terrace level (1 = lowest), the cobbled path, stone stairs
+# cut through a terrace wall, and each level's soil with a stone curb down
+# its left / right side (the edge of a raised terrace seen from above).
+GARDEN_TERRACE_BASE = GARDEN_GRASS_BASE + len(GRASS_SHAPES)
+GARDEN_SOIL = {1: GARDEN_TERRACE_BASE, 2: GARDEN_TERRACE_BASE + 1, 3: GARDEN_TERRACE_BASE + 2}
+GARDEN_PATH = GARDEN_TERRACE_BASE + 3
+GARDEN_STAIRS = GARDEN_TERRACE_BASE + 4
+GARDEN_CURB_LEFT = {lvl: GARDEN_TERRACE_BASE + 4 + lvl for lvl in (1, 2, 3)}
+GARDEN_CURB_RIGHT = {lvl: GARDEN_TERRACE_BASE + 7 + lvl for lvl in (1, 2, 3)}
+GARDEN_TILE_COUNT = GARDEN_TERRACE_BASE + 11
+
+# Terrace front walls (garden_walls.png, 16x32 cells drawn on a Y-sorted
+# layer): the bottom 16 px is the stone face filling the wall's own row,
+# the top holds the coping lip that overhangs the terrace edge above.
+WALL_PLAIN, WALL_LEFT_END, WALL_RIGHT_END = range(3)
+WALL_LIP = 5  # px of coping above the face
+
+
 def autotile_tile(sheet: str, col: int, row: int, quarters: tuple) -> Image.Image:
     bx, by = col * 96, row * 144
     tile = Image.new("RGBA", (48, 48))
@@ -180,10 +199,114 @@ def autotile_tile(sheet: str, col: int, row: int, quarters: tuple) -> Image.Imag
 # --- Output -----------------------------------------------------------------
 
 def atlas(name: str, tiles: list[Image.Image]) -> None:
+    """One row of 16 px tiles; 48 px source tiles are shrunk, tiles already
+    drawn at game scale are pasted as they are."""
     sheet = Image.new("RGBA", (TILE * len(tiles), TILE), (0, 0, 0, 0))
     for i, tile in enumerate(tiles):
-        sheet.paste(shrink(tile, (TILE, TILE)), (i * TILE, 0))
+        sheet.paste(tile if tile.size == (TILE, TILE) else shrink(tile, (TILE, TILE)), (i * TILE, 0))
     sheet.save(OUT / f"{name}.png")
+
+
+# --- Terraces ---------------------------------------------------------------
+# Fieldstone retaining walls (Farm A4 Walls-1, rough grey stone face) with a
+# pale coping drawn in the stone's own palette.
+
+STONE_DARK = (44, 48, 64, 255)
+STONE_MID = (100, 102, 104, 255)
+STONE_LIGHT = (150, 150, 138, 255)
+STONE_PALE = (178, 176, 160, 255)
+WOOD_DARK = (62, 38, 24, 255)
+WOOD = (122, 80, 44, 255)
+WOOD_LIGHT = (168, 116, 64, 255)
+
+
+def terrace_soils() -> dict[int, Image.Image]:
+    """Game-scale soil per terrace level, richer and darker up the hill:
+    brown dirt, red-brown loam, dark furrowed tilth (Farm B-01)."""
+    return {1: shrink(a2_fill(FARM_A2, 0, 0), (TILE, TILE)),
+            2: shrink(a2_fill(FARM_A2, 1, 3), (TILE, TILE)),
+            3: shrink(crop("Farm/tile-B-01.png", (120, 408, 168, 456)), (TILE, TILE))}
+
+
+def stone_face() -> Image.Image:
+    return shrink(a4_fill("Farm/Auto-tile-A4-Walls-1.png", 7, 0, face=True), (TILE, TILE))
+
+
+def coping(width: int, height: int) -> Image.Image:
+    """A run of pale capstones: dark outline, light top, mid underside,
+    with a joint every 8 px."""
+    im = Image.new("RGBA", (width, height), STONE_LIGHT)
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, width - 1, height - 1), outline=STONE_DARK)
+    d.line((1, 1, width - 2, 1), fill=STONE_PALE)
+    d.line((1, height - 2, width - 2, height - 2), fill=STONE_MID)
+    for x in range(7, width - 1, 8):
+        d.line((x, 1, x, height - 2), fill=STONE_MID)
+    return im
+
+
+def curb_tile(soil: Image.Image, side: str) -> Image.Image:
+    """Soil with a 4 px stone curb down one side: the raised terrace's edge."""
+    tile = soil.copy()
+    curb = coping(TILE, 4).rotate(90, expand=True)  # 4 x 16
+    tile.paste(curb, (0 if side == "left" else TILE - 4, 0))
+    # A soft shadow cast onto the soil just inside the curb.
+    shade = Image.new("RGBA", (1, TILE), (0, 0, 0, 70))
+    tile.alpha_composite(shade, (4 if side == "left" else TILE - 5, 0))
+    return tile
+
+
+def stairs_tile() -> Image.Image:
+    """Four stone steps climbing north, with stone cheeks either side."""
+    tile = Image.new("RGBA", (TILE, TILE), STONE_DARK)
+    d = ImageDraw.Draw(tile)
+    for i, y in enumerate(range(0, TILE, 4)):
+        d.rectangle((2, y, TILE - 3, y + 2), fill=STONE_LIGHT if i % 2 else STONE_PALE)
+        d.line((2, y + 3, TILE - 3, y + 3), fill=STONE_MID)
+    face = stone_face()
+    for x in (0, TILE - 2):
+        tile.paste(face.crop((x, 0, x + 2, TILE)), (x, 0))
+    d.line((1, 0, 1, TILE - 1), fill=STONE_DARK)
+    d.line((TILE - 2, 0, TILE - 2, TILE - 1), fill=STONE_DARK)
+    return tile
+
+
+def wall_tiles() -> list[Image.Image]:
+    """garden_walls.png cells (16x32): face in the bottom half, coping lip
+    above it; the end pieces finish the wall beside stairs and corners."""
+    tiles = []
+    for kind in (WALL_PLAIN, WALL_LEFT_END, WALL_RIGHT_END):
+        cell = Image.new("RGBA", (TILE, TILE * 2), (0, 0, 0, 0))
+        face = stone_face()
+        d = ImageDraw.Draw(face)
+        d.line((0, TILE - 1, TILE - 1, TILE - 1), fill=STONE_DARK)  # foot of the wall
+        if kind == WALL_LEFT_END:
+            d.line((0, 0, 0, TILE - 1), fill=STONE_DARK)
+        if kind == WALL_RIGHT_END:
+            d.line((TILE - 1, 0, TILE - 1, TILE - 1), fill=STONE_DARK)
+        cell.paste(face, (0, TILE))
+        cell.paste(coping(TILE + 8, WALL_LIP).crop((4, 0, TILE + 4, WALL_LIP)), (0, TILE - WALL_LIP + 1))
+        cd = ImageDraw.Draw(cell)
+        if kind == WALL_LEFT_END:
+            cd.line((0, TILE - WALL_LIP + 1, 0, TILE), fill=STONE_DARK)
+        if kind == WALL_RIGHT_END:
+            cd.line((TILE - 1, TILE - WALL_LIP + 1, TILE - 1, TILE), fill=STONE_DARK)
+        tiles.append(cell)
+    return tiles
+
+
+def build_terrace_art() -> list[Image.Image]:
+    """Saves garden_walls.png; returns the terrace tiles for the garden atlas."""
+    walls = wall_tiles()
+    sheet = Image.new("RGBA", (TILE * len(walls), TILE * 2), (0, 0, 0, 0))
+    for i, cell in enumerate(walls):
+        sheet.paste(cell, (i * TILE, 0))
+    sheet.save(OUT / "garden_walls.png")
+    soils = terrace_soils()
+    path = shrink(a2_fill(FARM_A2, 2, 0), (TILE, TILE))  # sandy dirt
+    return ([soils[1], soils[2], soils[3], path, stairs_tile()]
+            + [curb_tile(soils[lvl], "left") for lvl in (1, 2, 3)]
+            + [curb_tile(soils[lvl], "right") for lvl in (1, 2, 3)])
 
 
 def save(name: str, im: Image.Image) -> None:
@@ -204,10 +327,20 @@ def build_counter() -> None:
 
 
 def build_plots() -> None:
-    """A one-tile (16x16) tilled soil plot, and 16x16 plant sprites for the
-    crop stages: a shared sprout and leafy growing stage, then the mature
-    crops (Farm B-01 growth sheet)."""
-    save("plot_soil", shrink(crop("Farm/tile-B-01.png", (0, 384, 96, 480)), (TILE, TILE)))
+    """A one-tile (16x16) raised bed: seeded tilth (Farm B-01) in a plank
+    frame, so it stands out on any terrace soil; and 16x16 plant sprites for
+    the crop stages: a shared sprout and leafy growing stage, then the
+    mature crops (Farm B-01 growth sheet)."""
+    bed = Image.new("RGBA", (TILE, TILE), WOOD)
+    d = ImageDraw.Draw(bed)
+    d.rectangle((0, 0, TILE - 1, TILE - 1), outline=WOOD_DARK)
+    d.line((1, 1, TILE - 2, 1), fill=WOOD_LIGHT)
+    d.line((1, 1, 1, TILE - 2), fill=WOOD_LIGHT)
+    bed.paste(shrink(crop("Farm/tile-B-01.png", (192 + 18, 384 + 18, 192 + 78, 384 + 78)), (12, 12)), (2, 2))
+    d.line((2, 2, TILE - 3, 2), fill=(0, 0, 0, 255))
+    shade = Image.new("RGBA", (12, 1), (0, 0, 0, 90))
+    bed.alpha_composite(shade, (2, 3))
+    save("plot_soil", bed)
     save("crop_sprout", shrink(crop("Farm/tile-B-01.png", (48, 192, 96, 240)), (16, 16)))
     save("crop_growing", shrink(crop("Farm/tile-B-01.png", (240, 0, 288, 48)), (16, 16)))
     for i, (cx, cy) in enumerate(PLOT_CROPS, start=1):
@@ -279,7 +412,8 @@ def main() -> None:
     grass_interior = a2_fill(FARM_A2, 0, 1)
     bush = crop("Farm/tile-B-05.png", (0, 384, 48, 432))
     atlas("garden_tiles", [a2_fill(FARM_A2, 0, 0), over(grass_interior, bush)]
-          + [autotile_tile(FARM_A2, 0, 1, q) for q in GRASS_SHAPES])
+          + [autotile_tile(FARM_A2, 0, 1, q) for q in GRASS_SHAPES]
+          + build_terrace_art())
 
     atlas("store_tiles", [
         a2_fill(TAVERN_A2, 1, 0),

@@ -311,30 +311,84 @@ def build_store() -> None:
 
 # --- Garden --------------------------------------------------------------------
 
-# The garden's 3x3 grid of one-tile plots (tile coordinates), on the grass
-# above the main path with a tile of grass between plots to walk through.
-PLOT_COLS = (12, 14, 16)
-PLOT_ROWS = (2, 4, 6)
+# A hillside of three stepped terraces against the top treeline, climbed by
+# one flight of stone stairs up the middle. Each terrace is a rect of cells
+# (level, first col, last col, wall row): its surface runs from row 1 down to
+# just above its front wall, the higher terraces sit inside the lower ones,
+# and a raised terrace's sides are edged with a stone curb. Below the hill
+# is a cobbled path along the foot of the wall, up the right side and out to
+# the store door; the basket stands on the cobbles by the door.
+TERRACES = (
+    (1, 1, 22, 12),
+    (2, 3, 19, 8),
+    (3, 6, 16, 4),
+)
+STAIRS_COL = 11
+# Plots per terrace (tile coordinates), one row on each, mirrored about the
+# stairs; a worker tends a plot from the tile to its left.
+GARDEN_PLOTS = (
+    [(x, 2) for x in (8, 10, 12, 14)]                       # level 3
+    + [(x, 6) for x in (5, 7, 9, 13, 15, 17)]               # level 2
+    + [(x, 10) for x in (3, 5, 7, 9, 13, 15, 17, 19)]       # level 1
+)
 
 
-def garden_dirt() -> set:
-    dirt = set()
-    dirt |= {(x, y) for x in range(4, 30) for y in DOOR_ROWS}       # main path to the store door
-    dirt |= {(x, y) for x in range(25, 29) for y in range(4, 10)}   # patch by the basket
-    return dirt
+def terrace_at(x: int, y: int):
+    """The highest terrace whose block (surface and front wall) holds the
+    cell, or None for the ground."""
+    for t in reversed(TERRACES):
+        _, x0, x1, wall = t
+        if x0 <= x <= x1 and 1 <= y <= wall:
+            return t
+    return None
+
+
+def curb_side(x: int, y: int):
+    """'left'/'right' if the cell is a raised terrace's edge, else None. The
+    lowest terrace's left side backs onto the hedge, so it has no curb."""
+    t = terrace_at(x, y)
+    if t is None or y == t[3]:
+        return None
+    level, x0, x1, _ = t
+    if x == x0 and level > 1:
+        return "left"
+    if x == x1:
+        return "right"
+    return None
+
+
+def garden_path() -> set:
+    path = set()
+    path |= {(x, y) for x in range(23, 30) for y in DOOR_ROWS}      # out to the store door
+    path |= {(x, y) for x in range(25, 29) for y in range(4, 10)}   # the basket's corner
+    path |= {(x, y) for x in (23, 24) for y in range(10, 15)}       # down the right side
+    path |= {(x, y) for x in range(1, 25) for y in (13, 14)}        # along the foot of the hill
+    return path
 
 
 def garden_cells() -> dict:
-    dirt = garden_dirt()
+    path = garden_path()
 
     def grassy(x, y):
-        return not (0 <= x < COLS and 0 <= y < ROWS) or (x, y) not in dirt
+        return not (0 <= x < COLS and 0 <= y < ROWS) or (
+            (x, y) not in path and terrace_at(x, y) is None)
 
     c = {}
     for y in range(ROWS):
         for x in range(COLS):
-            if (x, y) in dirt:
-                c[(x, y)] = art.GARDEN_DIRT
+            t = terrace_at(x, y)
+            if (x, y) in path:
+                c[(x, y)] = art.GARDEN_PATH
+            elif t is not None:
+                level, _, _, wall = t
+                side = curb_side(x, y)
+                if y == wall:  # under the wall face: stairs, or the level below
+                    c[(x, y)] = (art.GARDEN_STAIRS if x == STAIRS_COL
+                                 else art.GARDEN_SOIL.get(level - 1, art.GARDEN_PATH))
+                elif side:
+                    c[(x, y)] = (art.GARDEN_CURB_LEFT if side == "left" else art.GARDEN_CURB_RIGHT)[level]
+                else:
+                    c[(x, y)] = art.GARDEN_SOIL[level]
             elif x in (0, COLS - 1) or y in (0, ROWS - 1):
                 c[(x, y)] = art.GARDEN_HEDGE
             else:
@@ -344,21 +398,73 @@ def garden_cells() -> dict:
     return c
 
 
+def wall_cells() -> dict:
+    """Front wall faces (garden_walls atlas), ends finished beside the stairs."""
+    c = {}
+    for _, x0, x1, wall in TERRACES:
+        for x in range(x0, x1 + 1):
+            if x == STAIRS_COL:
+                continue
+            kind = art.WALL_PLAIN
+            if x in (x0, STAIRS_COL + 1):
+                kind = art.WALL_LEFT_END
+            elif x in (x1, STAIRS_COL - 1):
+                kind = art.WALL_RIGHT_END
+            c[(x, wall)] = kind
+    return c
+
+
+def wall_rects() -> list[tuple[int, int, int, int]]:
+    """Colliders (x, y, w, h): each front wall either side of the stairs, and
+    a raised terrace's curbs (4 px, on the terrace's outer edge)."""
+    T = art.TILE
+    rects = []
+    for level, x0, x1, wall in TERRACES:
+        rects.append((x0 * T, wall * T, (STAIRS_COL - x0) * T, T))
+        rects.append(((STAIRS_COL + 1) * T, wall * T, (x1 - STAIRS_COL) * T, T))
+        if level > 1:
+            rects.append((x0 * T, T, 4, (wall - 1) * T))
+        rects.append(((x1 + 1) * T - 4, T, 4, (wall - 1) * T))
+    return rects
+
+
+def write_walls_tileset() -> None:
+    """Tall wall cells drawn bottom-aligned on their row (texture_origin),
+    Y-sorted a little above the wall's foot: whoever stands below the wall is
+    drawn over it, whoever stands on the terrace above is drawn behind its
+    coping."""
+    lines = ['[gd_resource type="TileSet" format=3]', "",
+             '[ext_resource type="Texture2D" path="res://assets/art/garden_walls.png" id="1_atlas"]', "",
+             '[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_walls"]',
+             'texture = ExtResource("1_atlas")', "texture_region_size = Vector2i(16, 32)"]
+    for i in range(3):
+        lines += [f"{i}:0/0 = 0", f"{i}:0/0/texture_origin = Vector2i(0, 8)", f"{i}:0/0/y_sort_origin = 6"]
+    lines += ["", "[resource]", "tile_size = Vector2i(16, 16)",
+              'sources/0 = SubResource("TileSetAtlasSource_walls")', ""]
+    (ROOT / "assets" / "art" / "garden_walls_tileset.tres").write_text("\n".join(lines), newline="\n")
+
+
 def build_garden() -> None:
+    T = art.TILE
     s = Scene()
     s.node('[node name="Garden" type="Node2D"]', "y_sort_enabled = true",
-           f'script = {s.res("Script", "res://scripts/room.gd")}', 'room_id = &"garden"')
+           f'script = {s.res("Script", "res://scripts/garden.gd")}', 'room_id = &"garden"',
+           "__BLOCKED__")
     s.node('[node name="Tiles" type="TileMapLayer" parent="."]', "z_index = -2",
            f"tile_map_data = {tile_data(garden_cells())}",
            f'tile_set = {s.res("TileSet", "res://assets/art/garden_tileset.tres")}')
+    # Terrace front walls sort with the characters (see write_walls_tileset).
+    s.node('[node name="TerraceWalls" type="TileMapLayer" parent="."]', "y_sort_enabled = true",
+           f"tile_map_data = {tile_data(wall_cells())}",
+           f'tile_set = {s.res("TileSet", "res://assets/art/garden_walls_tileset.tres")}')
 
     s.node('[node name="Plots" type="Node2D" parent="."]', "z_index = -1")
-    plots = [(col * art.TILE, row * art.TILE) for row in PLOT_ROWS for col in PLOT_COLS]
     crop = s.res("PackedScene", "res://scenes/Crop.tscn")
-    for i, (x, y) in enumerate(plots, start=1):
+    for i, (col, row) in enumerate(GARDEN_PLOTS, start=1):
+        x, y = col * T, row * T
         s.node(f'[node name="Plot{i}" parent="Plots" instance={crop}]',
-               f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + art.TILE}.0",
-               f"offset_bottom = {y + art.TILE}.0",
+               f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + T}.0",
+               f"offset_bottom = {y + T}.0",
                f'ready_texture = {s.tex(f"crop_ready_{(i - 1) % 6 + 1}")}')
     s.node('[node name="Basket" type="TextureRect" parent="."]', "offset_left = 420.0",
            "offset_top = 84.0", "offset_right = 444.0", "offset_bottom = 108.0", "mouse_filter = 2",
@@ -368,12 +474,17 @@ def build_garden() -> None:
     d = "Decor"
     kinds = ["tree", "tree_pine", "tree_apple", "tree", "tree_orange", "tree_pine", "tree"]
     n = 0
+    solid_props = []  # (x, y, footprint) for the walk grid
 
     def tree(x, y):
         nonlocal n
         n += 1
         # Border trees stand on the hedge tiles, which do the colliding.
         s.prop(d, f"Tree{n}", kinds[n % len(kinds)], x, y)
+
+    def solid(name, tex, x, y, footprint):
+        s.prop(d, name, tex, x, y, footprint)
+        solid_props.append((x, y, footprint))
 
     for i in range(22):
         tree(10 + 22 * i, 18)            # top treeline (canopies run off-screen)
@@ -384,25 +495,37 @@ def build_garden() -> None:
     for y in (44, 68, 92, 196, 220, 244):
         tree(474, y)                     # right, clear of the door path
 
-    s.prop(d, "Well", "well", 40, 60, (14, 8))
-    for i, (x, y) in enumerate(((22, 70), (58, 64), (24, 86)), start=1):
+    # Lowest terrace, left strip: the well among lavender.
+    solid("Well", "well", 25, 58, (14, 8))
+    for i, (x, y) in enumerate(((40, 40), (22, 96), (40, 124)), start=1):
         s.prop(d, f"Lavender{i}", "lavender", x, y)
+    # Lowest terrace, right strip: the scarecrow watching over the hill.
+    s.prop(d, "Scarecrow", "scarecrow", 336, 70)
+    # Beehives, hay and lamp on the grass by the door.
     for i, x in enumerate((392, 410, 428), start=1):
-        s.prop(d, f"Beehive{i}", "beehive", x, 44, (12, 6))
-    s.prop(d, "Hay", "hay", 456, 110, (14, 8))
-    s.prop(d, "Lamp", "lamp", 448, 178, (6, 4))
-    s.prop(d, "Scarecrow", "scarecrow", 300, 78)
+        solid(f"Beehive{i}", "beehive", x, 44, (12, 6))
+    solid("Hay", "hay", 456, 110, (14, 8))
+    solid("Lamp", "lamp", 448, 178, (6, 4))
     flowers = ["flower_pink", "flower_yellow", "flower_red", "tulips", "flower_purple", "flower_bush"]
-    spots = [(28, 112), (54, 130), (30, 154), (60, 182), (28, 206), (62, 230),
-             (100, 252), (168, 254), (232, 250), (304, 254), (360, 250),
-             (380, 196), (412, 222), (378, 236), (436, 238), (372, 74), (366, 100)]
+    spots = [
+        (72, 40), (88, 64), (280, 40), (296, 64),             # middle terrace, sides
+        (334, 104), (326, 136), (24, 140),                     # lowest terrace, sides
+        (40, 254), (100, 252), (168, 254), (232, 250), (304, 254), (360, 250),  # under the trees
+        (420, 200), (436, 238), (376, 74), (380, 104),         # grass by the door
+    ]
     for i, (x, y) in enumerate(spots, start=1):
         s.prop(d, f"Flower{i}", flowers[i % len(flowers)], x, y)
-    s.prop(d, "BushPath1", "bush", 360, 184)
-    s.prop(d, "BushPath2", "bush", 448, 238)
+    s.prop(d, "Bush1", "bush", 456, 210)
+    s.prop(d, "Bush2", "bush", 448, 238)
 
-    solid = s.res("Script", "res://scripts/solid_rects.gd")
-    s.node('[node name="ScreenBounds" type="StaticBody2D" parent="."]', f"script = {solid}")
+    solid_script = s.res("Script", "res://scripts/solid_rects.gd")
+    # Invisible colliders along the terrace walls and curbs (gaps for the stairs).
+    s.node('[node name="TerraceColliders" type="StaticBody2D" parent="."]', f"script = {solid_script}")
+    for i, (x, y, w, h) in enumerate(wall_rects(), start=1):
+        s.node(f'[node name="Edge{i}" type="ColorRect" parent="TerraceColliders"]', "visible = false",
+               f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + w}.0",
+               f"offset_bottom = {y + h}.0", "mouse_filter = 2")
+    s.node('[node name="ScreenBounds" type="StaticBody2D" parent="."]', f"script = {solid_script}")
     s.node('[node name="Right" type="ColorRect" parent="ScreenBounds"]', "visible = false",
            "offset_left = 480.0", "offset_right = 496.0", "offset_bottom = 270.0", "mouse_filter = 2")
     s.node('[node name="DoorToStore" type="Area2D" parent="."]', "collision_layer = 0",
@@ -414,14 +537,34 @@ def build_garden() -> None:
     s.node('[node name="store" type="Marker2D" parent="Spawns"]', "position = Vector2(444, 135)")
     s.node('[node name="Worker" parent="." node_paths=PackedStringArray("plots", "basket") '
            f'instance={s.res("PackedScene", "res://scenes/Worker.tscn")}]',
-           "position = Vector2(240, 135)", 'plots = NodePath("../Plots")', 'basket = NodePath("../Basket")')
+           f"position = Vector2({STAIRS_COL * T + 8}, 220)", 'plots = NodePath("../Plots")',
+           'basket = NodePath("../Basket")')
+
+    # Cells the workers' walk grid avoids: hedge, terrace walls (not the
+    # stairs), curbs and solid props.
+    path = garden_path()
+    blocked = set()
+    for y in range(ROWS):
+        for x in range(COLS):
+            t = terrace_at(x, y)
+            border = (x in (0, COLS - 1) or y in (0, ROWS - 1)) and (x, y) not in path
+            wall = t is not None and y == t[3] and x != STAIRS_COL
+            if border or wall or curb_side(x, y):
+                blocked.add((x, y))
+    for x, y, (w, h) in solid_props:
+        for cy in range(int(y - h) // T, int(y - 1) // T + 1):
+            for cx in range(int(x - w / 2) // T, int(x + w / 2 - 1) // T + 1):
+                blocked.add((cx, cy))
+    flat = ", ".join(f"{x}, {y}" for x, y in sorted(blocked, key=lambda c: (c[1], c[0])))
+    s.nodes[0] = s.nodes[0].replace("__BLOCKED__", f"blocked_cells = PackedVector2Array({flat})")
 
     (ROOT / "scenes" / "Garden.tscn").write_text(s.text(DOOR_SHAPE), newline="\n")
 
 
 def main() -> None:
     write_tileset("store", art.STORE_FLOOR_DARK + 1, art.STORE_SOLID)
-    write_tileset("garden", art.GARDEN_GRASS_BASE + len(art.GRASS_SHAPES), art.GARDEN_SOLID)
+    write_tileset("garden", art.GARDEN_TILE_COUNT, art.GARDEN_SOLID)
+    write_walls_tileset()
     build_store()
     build_garden()
 

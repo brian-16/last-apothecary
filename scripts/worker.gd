@@ -6,9 +6,10 @@ extends CharacterBody2D
 ## head gives its trait and assignment ("Fast Garden"). The player cycles
 ## the assignment by walking up to it and pressing "assign_worker" (C, see
 ## Hiring):
-##  - Garden: tends the 3x3 grid of one-tile plots, standing beside the tile
-##    it works on. Whenever it's free it takes the best job no
-##    other worker has claimed:
+##  - Garden: tends the one-tile plots on the garden's three terraces,
+##    standing beside the tile it works on (climbing the stairs between
+##    terraces: garden walks follow Garden.route). Whenever it's free it
+##    takes the best job no other worker has claimed:
 ##     1. a ripe (READY) crop: harvest it (the bed is left empty), carry
 ##        the herbs to the basket and deposit them (adds that herb type,
 ##        e.g. "Mint", to the Inventory);
@@ -279,8 +280,8 @@ func _walk(path: Array[Vector2], arrive_state: State) -> void:
 func _travel_to_room(room: Room) -> void:
 	var here := get_parent() as Room
 	if here == _garden:
-		_path = [_garden.to_global(GARDEN_DOOR_APPROACH),
-			(_garden.get_node("DoorToStore") as Node2D).global_position]
+		_path = _garden_route(_garden.to_global(GARDEN_DOOR_APPROACH))
+		_path.append((_garden.get_node("DoorToStore") as Node2D).global_position)
 	elif here == _store:
 		_path = _store_route(global_position, (_store.get_node("DoorToGarden") as Node2D).global_position)
 	else:
@@ -388,9 +389,9 @@ func _enter_state(new_state: State) -> void:
 		State.IDLE:
 			_wait_left = _idle_time * randf_range(0.5, 1.5)
 		State.WANDER:
-			_path = [_random_farm_point()]
+			_path = _garden_route(_random_farm_point())
 		State.WALK_TO_PLOT:
-			_path = [_rect_center(_plot) + PLOT_STAND_OFFSET]
+			_path = _garden_route(_rect_center(_plot) + PLOT_STAND_OFFSET)
 		State.PLANT:
 			_wait_left = _plant_time
 			_facing = "right"  # towards the plot
@@ -399,7 +400,7 @@ func _enter_state(new_state: State) -> void:
 			_facing = "right"
 		State.WALK_TO_BASKET:
 			_release_plot()
-			_path = [_rect_center(basket)]
+			_path = _garden_route(_rect_center(basket))
 		State.DEPOSIT:
 			Inventory.add(_carrying if _carrying != "" else Inventory.HERB, _herbs_per_trip)
 			_wait_left = _deposit_time
@@ -476,7 +477,17 @@ func _random_farm_point() -> Vector2:
 		var rect := (child as Control).get_global_rect()
 		area = rect if area.size == Vector2.ZERO else area.merge(rect)
 	area = area.grow(12.0)
+	if _garden is Garden:
+		return (_garden as Garden).random_open_point(area)
 	return Vector2(randf_range(area.position.x, area.end.x), randf_range(area.position.y, area.end.y))
+
+
+## Waypoints from here to a garden point, round the terrace walls and up
+## the stairs (a straight line if the garden has no walk grid).
+func _garden_route(to: Vector2) -> Array[Vector2]:
+	if _garden is Garden and get_parent() == _garden:
+		return (_garden as Garden).route(global_position, to)
+	return [to]
 
 
 func _release_plot() -> void:
