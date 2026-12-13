@@ -8,7 +8,6 @@ The same list is printed to the Godot console when the game starts
 | W A S D / Arrow keys | Move |
 | E / Space | Interact: open a station's book, brew/fuse from it, sell to a customer at the bar |
 | Tab | Open / close the station book |
-| F | Stock the Display Shelf with potions (stand at the shelf) |
 | H | Hire the customer waiting at the bar next to you (50 gold) |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
 | O | Open / close the shop door |

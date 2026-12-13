@@ -12,7 +12,6 @@ const ACTIONS: Array[Array] = [
 	["move_right", "Move right"],
 	["interact", "Interact: open a station's book, brew/fuse in it, sell to a customer at the bar"],
 	["open_book", "Open / close the station book"],
-	["stock_shelf", "Stock the Display Shelf with potions (stand at the shelf)"],
 	["hire", "Hire the customer waiting at the bar next to you (50 gold)"],
 	["assign_worker", "Cycle the nearby worker's job: Garden > Brewer > Fuser > Server"],
 	["toggle_door", "Open / close the shop door"],

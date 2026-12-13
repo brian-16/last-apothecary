@@ -204,10 +204,10 @@ def build_counter() -> None:
 
 
 def build_plots() -> None:
-    """Tilled soil bed for the plots, and 16x16 plant sprites for the crop
-    stages: a shared sprout and leafy growing stage, then each plot's own
-    mature crop (Farm B-01 growth sheet)."""
-    save("plot_soil", shrink(crop("Farm/tile-B-01.png", (0, 384, 96, 480)), (48, 48)))
+    """A one-tile (16x16) tilled soil plot, and 16x16 plant sprites for the
+    crop stages: a shared sprout and leafy growing stage, then the mature
+    crops (Farm B-01 growth sheet)."""
+    save("plot_soil", shrink(crop("Farm/tile-B-01.png", (0, 384, 96, 480)), (TILE, TILE)))
     save("crop_sprout", shrink(crop("Farm/tile-B-01.png", (48, 192, 96, 240)), (16, 16)))
     save("crop_growing", shrink(crop("Farm/tile-B-01.png", (240, 0, 288, 48)), (16, 16)))
     for i, (cx, cy) in enumerate(PLOT_CROPS, start=1):

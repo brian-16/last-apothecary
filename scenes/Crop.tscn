@@ -6,8 +6,8 @@
 [ext_resource type="Texture2D" path="res://assets/art/crop_growing.png" id="4_growing"]
 
 [node name="Crop" type="TextureRect"]
-offset_right = 48.0
-offset_bottom = 48.0
+offset_right = 16.0
+offset_bottom = 16.0
 mouse_filter = 2
 texture = ExtResource("2_soil")
 script = ExtResource("1_crop")
@@ -16,38 +16,6 @@ growing_texture = ExtResource("4_growing")
 
 [node name="Plants" type="Node2D" parent="."]
 
-[node name="Plant1" type="Sprite2D" parent="Plants"]
-position = Vector2(9, 18)
-offset = Vector2(0, -8)
-
-[node name="Plant2" type="Sprite2D" parent="Plants"]
-position = Vector2(24, 18)
-offset = Vector2(0, -8)
-
-[node name="Plant3" type="Sprite2D" parent="Plants"]
-position = Vector2(39, 18)
-offset = Vector2(0, -8)
-
-[node name="Plant4" type="Sprite2D" parent="Plants"]
-position = Vector2(10, 32)
-offset = Vector2(0, -8)
-
-[node name="Plant5" type="Sprite2D" parent="Plants"]
-position = Vector2(25, 32)
-offset = Vector2(0, -8)
-
-[node name="Plant6" type="Sprite2D" parent="Plants"]
-position = Vector2(40, 32)
-offset = Vector2(0, -8)
-
-[node name="Plant7" type="Sprite2D" parent="Plants"]
-position = Vector2(9, 46)
-offset = Vector2(0, -8)
-
-[node name="Plant8" type="Sprite2D" parent="Plants"]
-position = Vector2(24, 46)
-offset = Vector2(0, -8)
-
-[node name="Plant9" type="Sprite2D" parent="Plants"]
-position = Vector2(39, 46)
+[node name="Plant" type="Sprite2D" parent="Plants"]
+position = Vector2(8, 13)
 offset = Vector2(0, -8)

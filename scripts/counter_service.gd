@@ -6,8 +6,9 @@ extends Node
 ## stocked type): +gold (the potion's "price" from data/recipes.json, or
 ## customers.potion_price, x the customer's price multiplier). A Worker
 ## assigned as Server sells through sell() too.
-## Potions still in the Inventory can't be sold until they're stocked; with
-## an empty shelf the customer keeps waiting.
+## The shelf shows the Inventory's potions, so a sale takes one from the
+## Inventory (shelf and HUD drop together); with none in stock the customer
+## keeps waiting.
 
 ## Parent node holding the Customer instances.
 @export var customers_parent: Node
@@ -49,7 +50,7 @@ func sell(customer: Customer, seller := "", potion := "") -> bool:
 	if potion == "":
 		potion = display.take_potion() if display else ""
 	if potion == "":
-		print("The display shelf is empty - stock it first (F at the shelf)")
+		print("The display shelf is empty - brew some potions first")
 		return false
 	var base := int(Inventory.type_info(potion).get("price", _potion_price))
 	var price := roundi(base * customer.price_multiplier)

@@ -6,7 +6,8 @@ extends CharacterBody2D
 ## head gives its trait and assignment ("Fast Garden"). The player cycles
 ## the assignment by walking up to it and pressing "assign_worker" (C, see
 ## Hiring):
-##  - Garden: tends the plots. Whenever it's free it takes the best job no
+##  - Garden: tends the 3x3 grid of one-tile plots, standing beside the tile
+##    it works on. Whenever it's free it takes the best job no
 ##    other worker has claimed:
 ##     1. a ripe (READY) crop: harvest it (the bed is left empty), carry
 ##        the herbs to the basket and deposit them (adds that herb type,
@@ -59,6 +60,9 @@ const BAR_SERVE_X := 118.0
 const BAR_HOME := Vector2(BAR_SERVE_X, 120)
 ## Where a Brewer/Fuser stands, relative to its station's centre.
 const STATION_STAND_OFFSET := Vector2(12, 10)
+## Where a worker stands to tend a plot, relative to the plot's centre
+## (just left of the tile, facing it, so the plant stays in view).
+const PLOT_STAND_OFFSET := Vector2(-13, 5)
 ## Where a worker stands to stock the Display Shelf, relative to its origin.
 const SHELF_STAND_OFFSET := Vector2(0, 14)
 ## Garden-local point on the path in front of the door to the store.
@@ -386,11 +390,13 @@ func _enter_state(new_state: State) -> void:
 		State.WANDER:
 			_path = [_random_farm_point()]
 		State.WALK_TO_PLOT:
-			_path = [_rect_center(_plot)]
+			_path = [_rect_center(_plot) + PLOT_STAND_OFFSET]
 		State.PLANT:
 			_wait_left = _plant_time
+			_facing = "right"  # towards the plot
 		State.HARVEST:
 			_wait_left = _harvest_time
+			_facing = "right"
 		State.WALK_TO_BASKET:
 			_release_plot()
 			_path = [_rect_center(basket)]
@@ -508,23 +514,19 @@ func _deliver() -> void:
 	_walk(_store_route(global_position, display.global_position + SHELF_STAND_OFFSET), State.STOCK_SHELF)
 
 
-## Puts the carried potions on the shelf (any that don't fit go to the
-## Inventory) and hides the bubble.
+## Puts the carried potions on the shelf (into the Inventory, which the
+## shelf shows) and hides the bubble.
 func _stock_shelf() -> void:
 	var display := _display()
 	var placed: PackedStringArray = []
-	var spare := 0
 	for id in _potions:
-		if display and display.add_potion(id):
-			placed.append(Inventory.display_name(id))
+		if display:
+			display.add_potion(id)
 		else:
 			Inventory.add(id)
-			spare += 1
-	if not placed.is_empty():
-		print("%s put %s on the shelf (%d on display)" % [
-			_who(), ", ".join(placed), display.stock_count()])
-	if spare > 0:
-		print("  the shelf is full - %d potion(s) went to the stockroom (Inventory)" % spare)
+		placed.append(Inventory.display_name(id))
+	print("%s put %s on the shelf (%d on display)" % [
+		_who(), ", ".join(placed), Inventory.count(Inventory.POTION)])
 	_potions.clear()
 	_bubble.hide_item()
 

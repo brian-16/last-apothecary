@@ -106,10 +106,10 @@ func start_recipe(recipe: Dictionary, occupant: Node2D) -> bool:
 
 
 ## The recipe a worker should start on its own: of the recipes whose
-## ingredients are in stock, the one whose product is scarcest (Inventory
-## plus the Display Shelf), earliest in the book on ties. {} if none.
+## ingredients are in stock, the one whose product is scarcest in the
+## Inventory (potions there are the Display Shelf's stock), earliest in the
+## book on ties. {} if none.
 func pick_auto_recipe() -> Dictionary:
-	var display := get_tree().get_first_node_in_group("potion_display") as PotionDisplay
 	var best: Dictionary = {}
 	var best_stock := 0
 	for recipe: Dictionary in recipes:
@@ -117,7 +117,7 @@ func pick_auto_recipe() -> Dictionary:
 			continue
 		var stock := 0
 		for item: String in recipe.get("outputs", {}):
-			stock += Inventory.count(item) + (display.count_of(item) if display else 0)
+			stock += Inventory.count(item)
 		if best.is_empty() or stock < best_stock:
 			best = recipe
 			best_stock = stock

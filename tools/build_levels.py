@@ -311,13 +311,14 @@ def build_store() -> None:
 
 # --- Garden --------------------------------------------------------------------
 
+# The garden's 3x3 grid of one-tile plots (tile coordinates), on the grass
+# above the main path with a tile of grass between plots to walk through.
+PLOT_COLS = (12, 14, 16)
+PLOT_ROWS = (2, 4, 6)
+
+
 def garden_dirt() -> set:
     dirt = set()
-    # A bed of dirt around each plot (plots: x 96/192/288 + 48, y 56..104
-    # and 166..214), with grass between the beds.
-    for x0 in (5, 11, 17):
-        for rows in (range(3, 7), range(10, 14)):
-            dirt |= {(x, y) for x in range(x0, x0 + 5) for y in rows}
     dirt |= {(x, y) for x in range(4, 30) for y in DOOR_ROWS}       # main path to the store door
     dirt |= {(x, y) for x in range(25, 29) for y in range(4, 10)}   # patch by the basket
     return dirt
@@ -352,12 +353,13 @@ def build_garden() -> None:
            f'tile_set = {s.res("TileSet", "res://assets/art/garden_tileset.tres")}')
 
     s.node('[node name="Plots" type="Node2D" parent="."]', "z_index = -1")
-    plots = [(96, 56), (192, 56), (288, 56), (96, 166), (192, 166), (288, 166)]
+    plots = [(col * art.TILE, row * art.TILE) for row in PLOT_ROWS for col in PLOT_COLS]
     crop = s.res("PackedScene", "res://scenes/Crop.tscn")
     for i, (x, y) in enumerate(plots, start=1):
         s.node(f'[node name="Plot{i}" parent="Plots" instance={crop}]',
-               f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + 48}.0",
-               f"offset_bottom = {y + 48}.0", f'ready_texture = {s.tex(f"crop_ready_{i}")}')
+               f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + art.TILE}.0",
+               f"offset_bottom = {y + art.TILE}.0",
+               f'ready_texture = {s.tex(f"crop_ready_{(i - 1) % 6 + 1}")}')
     s.node('[node name="Basket" type="TextureRect" parent="."]', "offset_left = 420.0",
            "offset_top = 84.0", "offset_right = 444.0", "offset_bottom = 108.0", "mouse_filter = 2",
            f'texture = {s.tex("basket")}')
@@ -389,7 +391,7 @@ def build_garden() -> None:
         s.prop(d, f"Beehive{i}", "beehive", x, 44, (12, 6))
     s.prop(d, "Hay", "hay", 456, 110, (14, 8))
     s.prop(d, "Lamp", "lamp", 448, 178, (6, 4))
-    s.prop(d, "Scarecrow", "scarecrow", 264, 100)
+    s.prop(d, "Scarecrow", "scarecrow", 300, 78)
     flowers = ["flower_pink", "flower_yellow", "flower_red", "tulips", "flower_purple", "flower_bush"]
     spots = [(28, 112), (54, 130), (30, 154), (60, 182), (28, 206), (62, 230),
              (100, 252), (168, 254), (232, 250), (304, 254), (360, 250),
