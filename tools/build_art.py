@@ -214,6 +214,24 @@ def build_plots() -> None:
         save(f"crop_ready_{i}", shrink(crop("Farm/tile-B-01.png", (cx, cy, cx + 48, cy + 48)), (16, 16)))
 
 
+# Potion icons from the "Tier 1 - Simple" sheet (row 1: red, blue, green).
+POTION_SHEET = ROOT / "assets/potions/Gemini_Generated_Image_ewvo4yewvo4yewvo.png"
+POTION_ICONS = {
+    "potion_red": (163, 397, 517, 836),
+    "potion_blue": (716, 397, 984, 836),
+    "potion_green": (1183, 397, 1537, 836),
+}
+POTION_ICON_HEIGHT = 12
+
+
+def build_potions() -> None:
+    sheet = Image.open(POTION_SHEET).convert("RGBA")
+    for name, box in POTION_ICONS.items():
+        im = sheet.crop(box)
+        w = max(1, round(im.width * POTION_ICON_HEIGHT / im.height))
+        save(name, shrink(im, (w, POTION_ICON_HEIGHT)))
+
+
 def build_rug(size: tuple[int, int]) -> None:
     """Runner rug (the packs have none): red weave with a gold border, in the
     palette of the Tavern banner."""
@@ -258,6 +276,7 @@ def main() -> None:
     build_counter()
     build_plots()
     build_rug((28, 186))
+    build_potions()
 
 
 if __name__ == "__main__":

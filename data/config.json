@@ -64,10 +64,26 @@
 		"starting": {
 			"gold": 0,
 			"herb": 0,
-			"potion": 0,
 			"seed": 0
 		}
 	},
+	"potions": [
+		{
+			"id": "red_potion",
+			"name": "Red Potion",
+			"icon": "res://assets/art/potion_red.png"
+		},
+		{
+			"id": "green_potion",
+			"name": "Green Potion",
+			"icon": "res://assets/art/potion_green.png"
+		},
+		{
+			"id": "blue_potion",
+			"name": "Blue Potion",
+			"icon": "res://assets/art/potion_blue.png"
+		}
+	],
 	"hiring": {
 		"cost": 50,
 		"max_workers": 6

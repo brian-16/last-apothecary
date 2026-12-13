@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/Store.tscn" id="2_store"]
@@ -11,6 +11,7 @@
 [ext_resource type="PackedScene" path="res://scenes/Worker.tscn" id="9_worker"]
 [ext_resource type="Script" path="res://scripts/book_ui.gd" id="10_book"]
 [ext_resource type="Script" path="res://scripts/rating_label.gd" id="11_rating_label"]
+[ext_resource type="Script" path="res://scripts/potion_shelf.gd" id="12_potion_shelf"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -73,6 +74,20 @@ mouse_filter = 2
 text = "Gold: 0 | Herbs: 0 | Potions: 0 | Seeds: 0"
 horizontal_alignment = 2
 script = ExtResource("7_inventory_label")
+
+[node name="PotionShelf" type="HBoxContainer" parent="HUD"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -260.0
+offset_top = 14.0
+offset_right = -4.0
+offset_bottom = 28.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 3
+alignment = 2
+script = ExtResource("12_potion_shelf")
 
 [node name="BookUI" type="CanvasLayer" parent="."]
 layer = 6

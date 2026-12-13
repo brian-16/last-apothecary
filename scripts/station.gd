@@ -117,10 +117,11 @@ func _start(occupant: Player) -> void:
 
 
 func _complete() -> void:
-	var outputs: Dictionary = _recipe.get("outputs", {})
-	for item: String in outputs:
-		Inventory.add(item, int(outputs[item]))
-	print("%s Complete: %s" % [job_name, _recipe.get("name", "?")])
+	var added := Inventory.add_outputs(_recipe.get("outputs", {}))
+	var names: PackedStringArray = []
+	for item: String in added:
+		names.append("%d %s" % [added[item], Inventory.display_name(item)])
+	print("%s Complete: %s -> %s" % [job_name, _recipe.get("name", "?"), ", ".join(names)])
 	_release()
 	job_completed.emit()
 

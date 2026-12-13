@@ -1,5 +1,6 @@
 extends Label
-## Top-right HUD text: "Gold: G | Herbs: X | Potions: Y | Seeds: Z".
+## Top-right HUD text: "Gold: G | Herbs: X | Seeds: Z". Potions are shown
+## per type by PotionShelf.
 
 
 func _ready() -> void:
@@ -8,6 +9,5 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
-	text = "Gold: %d | Herbs: %d | Potions: %d | Seeds: %d" % [
-		Inventory.count("gold"), Inventory.count("herb"),
-		Inventory.count("potion"), Inventory.count("seed")]
+	text = "Gold: %d | Herbs: %d | Seeds: %d" % [
+		Inventory.count("gold"), Inventory.count("herb"), Inventory.count("seed")]
