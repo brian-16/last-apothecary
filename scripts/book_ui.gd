@@ -1,14 +1,15 @@
 class_name BookUI
 extends CanvasLayer
 ## Recipe book panel shared by the stations (Book 1: Seed Forge, Book 2:
-## Cauldron). Rows are green when the ingredients are in stock, red when
-## not. While open the player can't move: W/S or arrows select, E or a
+## Cauldron), drawn as a parchment page. A recipe's text is green when its
+## ingredients are in stock, red when not. While open the player can't move: W/S or arrows select, E or a
 ## click brews the selected recipe, Tab/Esc closes.
 
 const ROW_HEIGHT := 14.0
 const ROW_WIDTH := 192.0
-const AFFORDABLE_COLOR := Color(0.18, 0.45, 0.2)
-const MISSING_COLOR := Color(0.5, 0.15, 0.15)
+const AFFORDABLE_COLOR := Color(0.1, 0.45, 0.12)
+const MISSING_COLOR := Color(0.68, 0.12, 0.1)
+const SELECTED_BG := Color(0.42, 0.27, 0.13, 0.18)
 
 var _station: Station
 var _player: Player
@@ -93,7 +94,7 @@ func _build_rows() -> void:
 		var label := Label.new()
 		label.position = Vector2(4, 0)
 		label.size = Vector2(ROW_WIDTH - 8, ROW_HEIGHT)
-		label.add_theme_font_size_override("font_size", 10)
+		label.theme_type_variation = &"BookLabel"
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(label)
@@ -115,8 +116,10 @@ func _refresh() -> void:
 	for i in _rows.size():
 		var recipe: Dictionary = _station.recipes[i]
 		var inputs: Dictionary = recipe.get("inputs", {})
-		_rows[i].color = AFFORDABLE_COLOR if Inventory.has_all(inputs) else MISSING_COLOR
+		_rows[i].color = SELECTED_BG if i == _selected else Color.TRANSPARENT
 		var label := _rows[i].get_child(0) as Label
+		label.add_theme_color_override("font_color",
+			AFFORDABLE_COLOR if Inventory.has_all(inputs) else MISSING_COLOR)
 		label.text = "%s %s: %s" % [
 			">" if i == _selected else " ", recipe.get("name", "?"), _describe(inputs)]
 

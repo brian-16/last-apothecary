@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://c1ddduotfc1kf"
+path="res://.godot/imported/PicklePixel-Regular.fnt-48268b3dc01ec330eb3438d781af4107.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/PixelFonts/Bitmap/PicklePixel-Regular.fnt"
+dest_files=["res://.godot/imported/PicklePixel-Regular.fnt-48268b3dc01ec330eb3438d781af4107.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

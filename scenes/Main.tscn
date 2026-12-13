@@ -45,7 +45,6 @@ offset_top = 1.0
 offset_right = 124.0
 offset_bottom = 15.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 10
 text = "Morning: 60s"
 script = ExtResource("6_phase_label")
 day_cycle = NodePath("../../DayCycle")
@@ -56,7 +55,6 @@ offset_top = 1.0
 offset_right = 210.0
 offset_bottom = 15.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 10
 text = "Stars: 3.00 | Rep: 0"
 script = ExtResource("11_rating_label")
 
@@ -70,9 +68,6 @@ offset_right = -4.0
 offset_bottom = 15.0
 grow_horizontal = 0
 mouse_filter = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/font_size = 10
 text = "Gold: 0 | Herbs: 0 | Potions: 0 | Seeds: 0"
 horizontal_alignment = 2
 script = ExtResource("7_inventory_label")
@@ -81,40 +76,49 @@ script = ExtResource("7_inventory_label")
 layer = 6
 script = ExtResource("10_book")
 
-[node name="Panel" type="ColorRect" parent="BookUI"]
+[node name="Panel" type="Panel" parent="BookUI"]
 offset_left = 136.0
-offset_top = 70.0
+offset_top = 66.0
 offset_right = 344.0
-offset_bottom = 200.0
-color = Color(0.12, 0.09, 0.07, 0.95)
+offset_bottom = 204.0
+theme_type_variation = &"BookPanel"
 
 [node name="Title" type="Label" parent="BookUI/Panel"]
 offset_left = 8.0
-offset_top = 4.0
+offset_top = 5.0
 offset_right = 200.0
-offset_bottom = 18.0
+offset_bottom = 19.0
 mouse_filter = 2
-theme_override_font_sizes/font_size = 10
+theme_type_variation = &"BookTitle"
 text = "Book"
+horizontal_alignment = 1
+
+[node name="Rule" type="ColorRect" parent="BookUI/Panel"]
+offset_left = 8.0
+offset_top = 21.0
+offset_right = 200.0
+offset_bottom = 22.0
+mouse_filter = 2
+color = Color(0.42, 0.27, 0.13, 1)
 
 [node name="List" type="Control" parent="BookUI/Panel"]
 layout_mode = 3
 anchors_preset = 0
 offset_left = 8.0
-offset_top = 24.0
+offset_top = 26.0
 offset_right = 200.0
-offset_bottom = 110.0
+offset_bottom = 116.0
 mouse_filter = 2
 
 [node name="Hint" type="Label" parent="BookUI/Panel"]
 offset_left = 8.0
-offset_top = 114.0
+offset_top = 121.0
 offset_right = 200.0
-offset_bottom = 128.0
+offset_bottom = 133.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
-theme_override_font_sizes/font_size = 8
-text = "E / click: brew    W/S: select    Tab/Esc: close"
+theme_type_variation = &"BookHint"
+text = "E/click: brew  W/S: select  Tab: close"
+horizontal_alignment = 1
 
 [node name="FadeLayer" type="CanvasLayer" parent="."]
 layer = 10

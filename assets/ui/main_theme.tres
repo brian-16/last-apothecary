@@ -1,0 +1,40 @@
+[gd_resource type="Theme" load_steps=5 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/PixelFonts/Fonts/PicklePixel-Regular.ttf" id="1_pickle"]
+[ext_resource type="FontFile" path="res://assets/fonts/PixelFonts/Fonts/PattyPixel-Regular.ttf" id="2_patty"]
+[ext_resource type="FontFile" path="res://assets/fonts/PixelFonts/Fonts/PattyPixel-Bold.ttf" id="3_patty_bold"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_parchment"]
+bg_color = Color(0.91, 0.82, 0.62, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.42, 0.27, 0.13, 1)
+shadow_color = Color(0, 0, 0, 0.45)
+shadow_offset = Vector2(2, 2)
+anti_aliasing = false
+
+[resource]
+default_font = ExtResource("1_pickle")
+default_font_size = 10
+Label/colors/font_color = Color(1, 1, 1, 1)
+Label/colors/font_shadow_color = Color(0, 0, 0, 1)
+Label/constants/shadow_offset_x = 1
+Label/constants/shadow_offset_y = 1
+Label/constants/shadow_outline_size = 0
+BookPanel/base_type = &"Panel"
+BookPanel/styles/panel = SubResource("StyleBoxFlat_parchment")
+BookTitle/base_type = &"Label"
+BookTitle/colors/font_color = Color(0.3, 0.17, 0.07, 1)
+BookTitle/colors/font_shadow_color = Color(0, 0, 0, 0)
+BookTitle/font_sizes/font_size = 12
+BookTitle/fonts/font = ExtResource("3_patty_bold")
+BookLabel/base_type = &"Label"
+BookLabel/colors/font_color = Color(0.24, 0.15, 0.08, 1)
+BookLabel/colors/font_shadow_color = Color(0, 0, 0, 0)
+BookLabel/font_sizes/font_size = 12
+BookLabel/fonts/font = ExtResource("2_patty")
+BookHint/base_type = &"Label"
+BookHint/colors/font_color = Color(0.45, 0.33, 0.2, 1)
+BookHint/colors/font_shadow_color = Color(0, 0, 0, 0)

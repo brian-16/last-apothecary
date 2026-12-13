@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://b558ynkqxj73d"
+path="res://.godot/imported/PattyPixel-Regular.fnt-f6e57ea0595c2f1dcc88548b14874e13.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/PixelFonts/Bitmap/PattyPixel-Regular.fnt"
+dest_files=["res://.godot/imported/PattyPixel-Regular.fnt-f6e57ea0595c2f1dcc88548b14874e13.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

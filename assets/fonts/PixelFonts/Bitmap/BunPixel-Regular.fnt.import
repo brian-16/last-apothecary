@@ -1,0 +1,17 @@
+[remap]
+
+importer="font_data_bmfont"
+type="FontFile"
+uid="uid://bqxeuxoah6eh4"
+path="res://.godot/imported/BunPixel-Regular.fnt-ba175a94cd6e2810aa87a2d0a5c177e5.fontdata"
+
+[deps]
+
+source_file="res://assets/fonts/PixelFonts/Bitmap/BunPixel-Regular.fnt"
+dest_files=["res://.godot/imported/BunPixel-Regular.fnt-ba175a94cd6e2810aa87a2d0a5c177e5.fontdata"]
+
+[params]
+
+fallbacks=[]
+compress=true
+scaling_mode=2

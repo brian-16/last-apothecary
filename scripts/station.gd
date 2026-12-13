@@ -3,8 +3,8 @@ extends Area2D
 ## A crafting station (Seed Forge, Cauldron). Its recipe book (design doc
 ## §7: all recipe knowledge lives in the stations) comes from
 ## data/config.json "recipes.<config_key>": [{id, name, inputs, outputs,
-## job_time}]. Standing on the station: "open_book" (Tab) opens the book;
-## "interact" (E) quick-starts the first recipe.
+## job_time}]. Standing on the station, "open_book" (Tab) or "interact" (E)
+## opens the book; recipes are started from there.
 ##
 ## Cancellation Rule (design doc §2): the job needs its occupant for the full
 ## duration. If the occupant is off the station for longer than
@@ -60,14 +60,11 @@ func is_busy() -> bool:
 func _input(event: InputEvent) -> void:
 	if _player_inside == null or not _player_inside.input_enabled or is_busy():
 		return
-	if event.is_action_pressed("open_book"):
+	if event.is_action_pressed("open_book") or event.is_action_pressed("interact"):
 		var book := get_tree().get_first_node_in_group("book_ui") as BookUI
 		if book:
 			book.open(self, _player_inside)
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("interact") and not recipes.is_empty():
-		start_recipe(recipes[0], _player_inside)
-		get_viewport().set_input_as_handled()
 
 
 ## Starts a recipe if the station and occupant are free and the inputs are
