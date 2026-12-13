@@ -1,6 +1,8 @@
 extends Node2D
 ## Owns both rooms (both stay instanced and simulated), the player, the
-## fixed camera and the door-travel fade.
+## camera and the door-travel fade. The camera follows the player, kept
+## inside the current room (a room the size of the screen, the garden,
+## stays still; the bigger store scrolls).
 
 @onready var _player: Player = $Player
 @onready var _camera: Camera2D = $Camera2D
@@ -20,10 +22,30 @@ func _ready() -> void:
 		_rooms[room.room_id] = room
 		for door in room.get_doors():
 			door.player_entered.connect(_on_door_entered)
-	_camera.global_position = _rooms[_current_room].global_position
+	_update_camera()
 	_update_ambience()
 	_day_cycle.phase_changed.connect(_on_phase_changed)
 	_day_cycle.start()
+
+
+func _process(_delta: float) -> void:
+	_update_camera()
+
+
+## The room the player is in (store or garden).
+func current_room() -> Room:
+	return _rooms[_current_room]
+
+
+## Centres the camera (anchored at its top-left) on the player, clamped to
+## the current room, on whole pixels.
+func _update_camera() -> void:
+	var rect := (_rooms[_current_room] as Room).global_rect()
+	var view := get_viewport().get_visible_rect().size
+	var top_left := _player.global_position - view / 2.0
+	top_left.x = clampf(top_left.x, rect.position.x, maxf(rect.position.x, rect.end.x - view.x))
+	top_left.y = clampf(top_left.y, rect.position.y, maxf(rect.position.y, rect.end.y - view.y))
+	_camera.global_position = top_left.round()
 
 
 ## Debug: G adds gold for testing.
@@ -73,7 +95,7 @@ func _travel_to(target: StringName) -> void:
 	var room: Room = _rooms[target]
 	_player.global_position = room.get_spawn_position(from)
 	_player.reset_physics_interpolation()
-	_camera.global_position = room.global_position
+	_update_camera()
 	_update_ambience()
 
 	var fade_in := create_tween()

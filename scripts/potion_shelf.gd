@@ -1,6 +1,7 @@
 extends HBoxContainer
-## HUD row listing each potion type in stock order: its icon, name and
-## count, e.g. [icon] Red Potion: 2. Built from Inventory.potion_types.
+## HUD row listing each potion type in stock order: its icon and count,
+## e.g. [icon] 2 (names would not fit seven types). Built from
+## Inventory.potion_types.
 
 var _labels: Dictionary = {}  # potion id -> Label
 
@@ -23,6 +24,6 @@ func _ready() -> void:
 func _refresh() -> void:
 	for type in Inventory.potion_types:
 		var label: Label = _labels[type.id]
-		label.text = "%s: %d" % [type.name, Inventory.count(type.id)]
+		label.text = str(Inventory.count(type.id))
 		# Dim the types that are out of stock.
 		label.modulate.a = 1.0 if Inventory.count(type.id) > 0 else 0.6

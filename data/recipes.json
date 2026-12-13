@@ -3,29 +3,111 @@
 		{
 			"id": "Mint",
 			"name": "Mint",
-			"crop": "res://assets/art/crop_ready_1.png"
+			"crop": "res://assets/art/crop_ready_1.png",
+			"icon": "res://assets/art/crop_ready_1.png"
 		},
 		{
 			"id": "Root",
 			"name": "Root",
-			"crop": "res://assets/art/crop_ready_3.png"
+			"crop": "res://assets/art/crop_ready_3.png",
+			"icon": "res://assets/art/crop_ready_3.png"
 		},
 		{
 			"id": "Bloom",
 			"name": "Bloom",
-			"crop": "res://assets/art/crop_ready_4.png"
+			"crop": "res://assets/art/crop_ready_4.png",
+			"icon": "res://assets/art/crop_ready_4.png"
+		},
+		{
+			"id": "Lavender",
+			"name": "Lavender",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/lavender/lavender_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/lavender/lavender_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/lavender/lavender_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/lavender.png"
+		},
+		{
+			"id": "Ginger",
+			"name": "Ginger",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/ginger/ginger_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/ginger/ginger_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/ginger/ginger_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/ginger.png"
+		},
+		{
+			"id": "Raspberry",
+			"name": "Raspberry",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/raspberry/raspberry_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/raspberry/raspberry_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/raspberry/raspberry_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/raspberry.png"
+		},
+		{
+			"id": "Tea",
+			"name": "Tea",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/tea/tea_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/tea/tea_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/tea/tea_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/tea.png"
 		}
 	],
 	"seeds": [
 		{
 			"id": "mint_seed",
 			"name": "Mint Seed",
-			"herb": "Mint"
+			"herb": "Mint",
+			"price": 10,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/spinach_seeds.png"
+		},
+		{
+			"id": "root_seed",
+			"name": "Root Seed",
+			"herb": "Root",
+			"price": 10,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/sweet_potato_seeds.png"
 		},
 		{
 			"id": "bloom_seed",
 			"name": "Bloom Seed",
-			"herb": "Bloom"
+			"herb": "Bloom",
+			"price": 15,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/tulip_seeds.png"
+		},
+		{
+			"id": "lavender_seed",
+			"name": "Lavender Seed",
+			"herb": "Lavender",
+			"price": 20,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/lavender_seeds.png"
+		},
+		{
+			"id": "ginger_seed",
+			"name": "Ginger Seed",
+			"herb": "Ginger",
+			"price": 20,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/ginger_seeds.png"
+		},
+		{
+			"id": "raspberry_seed",
+			"name": "Raspberry Seed",
+			"herb": "Raspberry",
+			"price": 25,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/raspberry_seeds.png"
+		},
+		{
+			"id": "tea_seed",
+			"name": "Tea Seed",
+			"herb": "Tea",
+			"price": 25,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/tea_seeds.png"
 		}
 	],
 	"potions": [
@@ -46,6 +128,30 @@
 			"name": "Basic Sludge",
 			"price": 6,
 			"icon": "res://assets/potions/potion_green.png"
+		},
+		{
+			"id": "calming_draught",
+			"name": "Calming Draught",
+			"price": 22,
+			"icon": "res://assets/potions/potion_purple.png"
+		},
+		{
+			"id": "fire_tonic",
+			"name": "Fire Tonic",
+			"price": 26,
+			"icon": "res://assets/potions/potion_yellow.png"
+		},
+		{
+			"id": "berry_elixir",
+			"name": "Berry Elixir",
+			"price": 30,
+			"icon": "res://assets/potions/potion_pink.png"
+		},
+		{
+			"id": "tea_cordial",
+			"name": "Tea Cordial",
+			"price": 28,
+			"icon": "res://assets/potions/potion_teal.png"
 		}
 	],
 	"recipes": {
@@ -83,6 +189,53 @@
 					"basic_sludge": 1
 				},
 				"job_time": 5.0
+			},
+			{
+				"id": "calming_draught",
+				"name": "Calming Draught",
+				"inputs": {
+					"Lavender": 2
+				},
+				"outputs": {
+					"calming_draught": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "fire_tonic",
+				"name": "Fire Tonic",
+				"inputs": {
+					"Ginger": 1,
+					"Root": 1
+				},
+				"outputs": {
+					"fire_tonic": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "berry_elixir",
+				"name": "Berry Elixir",
+				"inputs": {
+					"Raspberry": 1,
+					"Bloom": 1
+				},
+				"outputs": {
+					"berry_elixir": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "tea_cordial",
+				"name": "Tea Cordial",
+				"inputs": {
+					"Tea": 1,
+					"Mint": 1
+				},
+				"outputs": {
+					"tea_cordial": 1
+				},
+				"job_time": 5.0
 			}
 		],
 		"seed_forge": [
@@ -106,6 +259,61 @@
 				},
 				"outputs": {
 					"bloom_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "root_seed",
+				"name": "Root Seed",
+				"inputs": {
+					"Root": 2
+				},
+				"outputs": {
+					"root_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "lavender_seed",
+				"name": "Lavender Seed",
+				"inputs": {
+					"Lavender": 2
+				},
+				"outputs": {
+					"lavender_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "ginger_seed",
+				"name": "Ginger Seed",
+				"inputs": {
+					"Ginger": 2
+				},
+				"outputs": {
+					"ginger_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "raspberry_seed",
+				"name": "Raspberry Seed",
+				"inputs": {
+					"Raspberry": 2
+				},
+				"outputs": {
+					"raspberry_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "tea_seed",
+				"name": "Tea Seed",
+				"inputs": {
+					"Tea": 2
+				},
+				"outputs": {
+					"tea_seed": 1
 				},
 				"job_time": 5.0
 			}

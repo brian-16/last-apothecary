@@ -15,6 +15,8 @@ const FRAMES := {
 	&"knight": preload("res://assets/characters/knight_frames.tres"),
 	&"rogue": preload("res://assets/characters/rogue_frames.tres"),
 	&"monster": preload("res://assets/characters/monster_frames.tres"),
+	&"slime": preload("res://assets/characters/slime_frames.tres"),
+	&"sporeling": preload("res://assets/characters/sporeling_frames.tres"),
 	&"king_slime": preload("res://assets/characters/king_slime_frames.tres"),
 	&"elemental": preload("res://assets/characters/elemental_frames.tres"),
 	&"orc": preload("res://assets/characters/orc_frames.tres"),
@@ -25,13 +27,16 @@ const OFFSETS := {
 	&"knight": Vector2(0, -5),
 	&"rogue": Vector2(0, -5),
 	&"monster": Vector2(0, -5),
-	&"king_slime": Vector2(0, -20),
+	&"slime": Vector2(0, -5),
+	&"sporeling": Vector2(0, -5),
+	# Drawn at KING_SLIME_SCALE: feet (64 px frame, y 61) land on the origin.
+	&"king_slime": Vector2(0, -18),
 	&"elemental": Vector2(0, -12),
 	&"orc": Vector2(0, -12),
 }
 
 const HEAD_RAISE := {
-	&"king_slime": 6.0,
+	&"king_slime": 2.0,
 	&"elemental": 12.0,
 	&"orc": 6.0,
 }
@@ -41,9 +46,19 @@ const NAMES := {
 	&"knight": "Knight",
 	&"rogue": "Rogue",
 	&"monster": "Monster",
+	&"slime": "Slime",
+	&"sporeling": "Sporeling",
 	&"king_slime": "King Slime",
 	&"elemental": "Elemental Spirit",
 	&"orc": "Orc Warlord",
+}
+
+
+## Looks drawn smaller than their sheet: the King Slime's 64 px frames are
+## scaled so its body is about as wide as a doorway-sized character and it
+## doesn't spill over walls and counters.
+const SCALES := {
+	&"king_slime": Vector2(0.75, 0.75),
 }
 
 
@@ -69,4 +84,5 @@ static func apply(sprite: AnimatedSprite2D, look: StringName) -> void:
 	var animation := sprite.animation
 	sprite.sprite_frames = frames_for(look)
 	sprite.offset = OFFSETS.get(look, Vector2.ZERO)
+	sprite.scale = SCALES.get(look, Vector2.ONE)
 	sprite.play(animation if sprite.sprite_frames.has_animation(animation) else &"idle_down")

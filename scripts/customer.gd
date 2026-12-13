@@ -15,12 +15,14 @@ signal served(customer: Customer)
 ## at the counter).
 signal walked_out(customer: Customer, reason: String)
 
-enum State { WALK_TO_DOOR, WAIT_OUTSIDE, ENTER, AT_COUNTER, LEAVE }
+enum State { WALK_TO_DOOR, WAIT_OUTSIDE, ENTER, WAIT_FOR_SPOT, IN_LINE, LEAVE }
 
 ## Tint after buying (walks out happy).
 const HAPPY_MODULATE := Color(0.6, 1.0, 0.6)
 
 const ARRIVE_DISTANCE := 1.0
+## Seconds between looks for a free place in line while all are full.
+const SPOT_RETRY := 0.5
 
 var spawner: CustomerSpawner
 ## Which character sprite set this customer wears (CharacterLooks), set by
@@ -29,6 +31,8 @@ var look: StringName = CharacterLooks.WIZARD
 var state: State = State.WALK_TO_DOOR
 ## Price multiplier for this customer's purchase (reduced if kept waiting).
 var price_multiplier := 1.0
+## The counter whose line this customer is in, or null.
+var counter: CustomerCounter
 
 var _speed: float
 var _wait_time: float
@@ -39,6 +43,8 @@ var _patience_left := 0.0
 var _bubble_fraction: float
 var _path: Array[Vector2] = []
 var _facing := "down"
+var _place := -1  # place in the counter's line (0 = front)
+var _room: Room
 
 @onready var _bubble: Node2D = $Bubble
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -52,6 +58,7 @@ func _ready() -> void:
 	_bubble.visible = false
 	CharacterLooks.apply(_sprite, look)
 	_bubble.position.y -= CharacterLooks.head_raise(look)
+	_room = spawner.get_parent() as Room
 	_path = [spawner.door_front_position()]
 
 
@@ -73,32 +80,44 @@ func _physics_process(delta: float) -> void:
 					_leave()
 		State.ENTER:
 			if _follow_path():
-				state = State.AT_COUNTER
-				_facing = "left"  # towards the bar
-				_patience = float(Config.get_value("customers.base_patience", 40.0)) \
-						* (0.5 + Rating.stars / 10.0)
-				_patience_left = _patience
-				print("Customer at counter (price x%.2f, patience %.0fs)" % [price_multiplier, _patience])
-		State.AT_COUNTER:
-			_patience_left -= delta
-			_bubble.visible = _patience_left <= _patience * _bubble_fraction
-			if _patience_left <= 0.0:
-				print("Customer gave up waiting at the counter")
-				walked_out.emit(self, "impatient")
-				_leave_from_counter()
+				_start_patience()
+				_find_line()
+		State.WAIT_FOR_SPOT:
+			if _tick_patience(delta):
+				return
+			_wait_left -= delta
+			if _wait_left <= 0.0:
+				_find_line()
+		State.IN_LINE:
+			if _tick_patience(delta):
+				return
+			var place := counter.place_of(self) if is_instance_valid(counter) else -1
+			if place < 0:
+				_find_line()
+			elif place != _place:  # the line moved up
+				_place = place
+				_path = _route(counter.spot_position(_place))
+			if _follow_path():
+				_facing = "left"  # towards the counter
 		State.LEAVE:
 			if _follow_path():
 				queue_free()
 	_update_animation()
 
 
+## At the front of a counter's line, ready to be served.
 func is_waiting_at_counter() -> bool:
-	return state == State.AT_COUNTER
+	return state == State.IN_LINE and _place == 0 and _path.is_empty() and is_instance_valid(counter)
 
 
-## Seconds spent waiting at the counter so far (0 if not there).
+## Inside and waiting: in a line (any place) or for a place in one.
+func is_in_line() -> bool:
+	return state == State.IN_LINE or state == State.WAIT_FOR_SPOT
+
+
+## Seconds spent waiting inside so far (0 if not waiting).
 func waited_time() -> float:
-	return _patience - _patience_left if state == State.AT_COUNTER else 0.0
+	return _patience - _patience_left if is_in_line() else 0.0
 
 
 ## Called when a sale is made: turn happy (green) and walk out.
@@ -119,15 +138,53 @@ func leave_to_work() -> void:
 func _leave_from_counter() -> void:
 	_bubble.visible = false
 	spawner.release_counter_spot(self)
-	_path = [spawner.inside_position(), spawner.door_front_position(), spawner.exit_position()]
+	counter = null
+	_path = _route(spawner.inside_position())
+	_path.append_array([spawner.door_front_position(), spawner.exit_position()])
 	state = State.LEAVE
 
 
 func _enter() -> void:
 	_bubble.visible = false
-	_path = [spawner.inside_position(), spawner.claim_counter_spot(self)]
+	_path = [spawner.inside_position()]
 	state = State.ENTER
 	print("Customer (%s) entering" % CharacterLooks.display_name(look))
+
+
+func _start_patience() -> void:
+	_patience = float(Config.get_value("customers.base_patience", 40.0)) * (0.5 + Rating.stars / 10.0)
+	_patience_left = _patience
+
+
+## Counts patience down; returns true (and leaves) once it runs out.
+func _tick_patience(delta: float) -> bool:
+	_patience_left -= delta
+	_bubble.visible = _patience_left <= _patience * _bubble_fraction
+	if _patience_left > 0.0:
+		return false
+	print("Customer gave up waiting at the counter")
+	walked_out.emit(self, "impatient")
+	_leave_from_counter()
+	return true
+
+
+## Joins the shortest line with room, or waits inside if all are full.
+func _find_line() -> void:
+	counter = spawner.claim_counter_spot(self)
+	if counter == null:
+		state = State.WAIT_FOR_SPOT
+		_wait_left = SPOT_RETRY
+		return
+	_place = counter.place_of(self)
+	_path = _route(counter.spot_position(_place))
+	if state != State.IN_LINE:
+		print("Customer in line at %s (place %d, price x%.2f, patience %.0fs)" % [
+			counter.name, _place + 1, price_multiplier, _patience_left])
+	state = State.IN_LINE
+
+
+func _route(to: Vector2) -> Array[Vector2]:
+	return _room.route(global_position, to) if _room else [to]
 
 
 func _start_waiting() -> void:

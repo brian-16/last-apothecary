@@ -1,93 +1,87 @@
 class_name Garden
 extends Room
-## The terraced garden: three stepped terraces of plots against the top
-## treeline, one flight of stone stairs up their middle (see
-## tools/build_levels.py). The terrace walls and curbs collide, so workers
-## can't walk straight lines across the hill: they ask route() for a path
-## over a grid of the room's 16 px cells, which goes round the walls and up
-## the stairs.
+## The terraced garden: three stepped terraces against the top treeline, one
+## flight of stone stairs up their middle (see tools/build_levels.py). The
+## terrace walls and curbs collide, so workers walk Room.route() paths round
+## the walls and up the stairs (blocked_cells comes from the generator).
+##
+## Plots: the garden starts with a few; the player places more from the
+## Build menu (can_place_plot / add_plot) on any free soil or grass cell
+## (plantable_cells: not the path, stairs, walls or a prop), one plot per
+## cell. Pressing interact (E) next to an empty plot opens the SeedPopup to
+## pick one of the player's seeds for it.
 
-const CELL := 16
-const COLS := 30
-const ROWS := 17
-## Where in its cell a waypoint lies: centred across, 12 px down, so a
-## walker's 12x8 body (feet at the point) clears the cell's edges instead of
-## grazing the wall above and catching on its corners.
-const WAYPOINT := Vector2(8, 12)
+const PLOT_SCENE := preload("res://scenes/Crop.tscn")
+## How close (px, from the player's feet to the plot's centre) the player
+## must be to choose a seed for a plot.
+const PLOT_REACH := 22.0
 
-## Room cells (x, y) a walker can't stand in: hedge, terrace walls (not the
-## stairs), curbs and solid props. Written by the level generator.
-@export var blocked_cells: PackedVector2Array
+## Cells (x, y) where a plot may be placed. Written by the level generator.
+@export var plantable_cells: PackedVector2Array
 
-var _grid := AStarGrid2D.new()
+var _plantable := {}  # Vector2i -> true
+
+@onready var _plots: Node = $Plots
 
 
 func _ready() -> void:
-	_grid.region = Rect2i(0, 0, COLS, ROWS)
-	_grid.cell_size = Vector2(CELL, CELL)
-	_grid.offset = WAYPOINT
-	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	_grid.update()
-	for cell in blocked_cells:
-		_grid.set_point_solid(Vector2i(cell))
+	super()
+	for cell in plantable_cells:
+		_plantable[Vector2i(cell)] = true
 
 
-## Waypoints (global) from one global point to another: a point in each
-## cell between them (see WAYPOINT), then the target itself. If the
-## target's cell is blocked the path ends at the nearest open cell instead.
-func route(from: Vector2, to: Vector2) -> Array[Vector2]:
-	var start := _open_cell(_cell_of(from))
-	var goal_cell := _cell_of(to)
-	var goal := _open_cell(goal_cell)
-	var path: Array[Vector2] = []
-	var cells := _grid.get_id_path(start, goal)
-	for i in range(1, cells.size()):
-		path.append(to_global(_grid.get_point_position(cells[i])))
-	if goal == goal_cell:
-		if not path.is_empty():
-			path.pop_back()  # walk to the exact point instead of its cell centre
-		path.append(to)
-	elif path.is_empty():
-		path.append(to_global(_grid.get_point_position(goal)))
-	return path
+func plots() -> Array[Crop]:
+	var out: Array[Crop] = []
+	for child in _plots.get_children():
+		if child is Crop and not child.is_queued_for_deletion():
+			out.append(child as Crop)
+	return out
 
 
-## A random spot (global) in an open cell inside the given global rect.
-func random_open_point(area: Rect2) -> Vector2:
-	var cells: Array[Vector2i] = []
-	var a := _cell_of(area.position)
-	var b := _cell_of(area.end)
-	for y in range(a.y, b.y + 1):
-		for x in range(a.x, b.x + 1):
-			var cell := Vector2i(x, y)
-			if _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell):
-				cells.append(cell)
-	if cells.is_empty():
-		return area.get_center()
-	var jitter := Vector2(randf_range(-2.0, 2.0), randf_range(-3.0, 3.0))
-	return to_global(_grid.get_point_position(cells.pick_random()) + jitter)
+## True if a new plot can go in this cell: plantable ground, no plot there
+## yet.
+func can_place_plot(cell: Vector2i) -> bool:
+	if not _plantable.has(cell) or not is_cell_open(cell):
+		return false
+	for crop in plots():
+		if cell_of(crop.global_position + Vector2(8, 8)) == cell:
+			return false
+	return true
 
 
-func _cell_of(global_point: Vector2) -> Vector2i:
-	var p := to_local(global_point)
-	return Vector2i(clampi(floori(p.x / CELL), 0, COLS - 1), clampi(floori(p.y / CELL), 0, ROWS - 1))
+## Puts a new empty plot in a cell; returns it.
+func add_plot(cell: Vector2i) -> Crop:
+	var crop: Crop = PLOT_SCENE.instantiate()
+	crop.name = "Plot%d" % (_plots.get_child_count() + 1)
+	_plots.add_child(crop)
+	crop.position = Vector2(cell) * CELL
+	return crop
 
 
-## The cell itself if open, else the nearest open cell.
-func _open_cell(cell: Vector2i) -> Vector2i:
-	if not _grid.is_point_solid(cell):
-		return cell
-	for radius in range(1, maxi(COLS, ROWS)):
-		var best := Vector2i(-1, -1)
-		var best_dist := INF
-		for y in range(cell.y - radius, cell.y + radius + 1):
-			for x in range(cell.x - radius, cell.x + radius + 1):
-				var c := Vector2i(x, y)
-				if _grid.is_in_boundsv(c) and not _grid.is_point_solid(c):
-					var dist := Vector2(c - cell).length()
-					if dist < best_dist:
-						best = c
-						best_dist = dist
-		if best.x >= 0:
-			return best
-	return cell
+## The empty, unreserved plot nearest the player's feet within reach, or null.
+func plot_for_seed(feet: Vector2) -> Crop:
+	var best: Crop = null
+	var best_dist := PLOT_REACH
+	for crop in plots():
+		if not crop.can_reserve():
+			continue
+		var dist := feet.distance_to(crop.global_position + Vector2(8, 8))
+		if dist <= best_dist:
+			best = crop
+			best_dist = dist
+	return best
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not event.is_action_pressed("interact"):
+		return
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player == null or not player.input_enabled or not contains(player.global_position):
+		return
+	var crop := plot_for_seed(player.global_position)
+	if crop == null:
+		return
+	var popup := get_tree().get_first_node_in_group("seed_popup") as SeedPopup
+	if popup:
+		get_viewport().set_input_as_handled()
+		popup.open(crop)

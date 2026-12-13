@@ -1,19 +1,17 @@
 class_name CounterService
 extends Node
-## Serving walk-ins at the counter. When the player presses "interact"
-## within customers.serve_range of a customer waiting at the counter,
-## sell them a potion off the Display Shelf (one physical potion of any
-## stocked type): +gold (the potion's "price" from data/recipes.json, or
-## customers.potion_price, x the customer's price multiplier). A Worker
-## assigned as Server sells through sell() too.
-## The shelf shows the Inventory's potions, so a sale takes one from the
-## Inventory (shelf and HUD drop together); with none in stock the customer
-## keeps waiting.
+## Selling to walk-ins. A customer is served at the front of a counter's
+## line (CustomerCounter). Workers do the serving (Worker: a Server, or any
+## store worker free when a customer has waited a while): they fetch a
+## potion from a Display Shelf, carry it to the counter and hand it over
+## through sell(). The player can also sell directly: "interact" within
+## customers.serve_range of a customer at the front of a line sells them a
+## potion from the nearest stocked shelf.
+## A sale earns the potion's "price" from data/recipes.json (or
+## customers.potion_price) x the customer's price multiplier.
 
 ## Parent node holding the Customer instances.
 @export var customers_parent: Node
-## Where sold potions come from.
-@export var display: PotionDisplay
 
 var _serve_range: float
 var _potion_price: int
@@ -38,19 +36,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if customer == null:
 		return
 	get_viewport().set_input_as_handled()
-	sell(customer)
+	var shelf := PotionDisplay.nearest_stocked(get_tree(), player.global_position)
+	if shelf == null:
+		print("The display shelves are empty - brew some potions first")
+		return
+	sell(customer, "", shelf.take_potion())
 
 
-## Sells a customer one potion off the Display Shelf, or the given potion
-## (one a worker is carrying) if potion is set; returns false (and sells
-## nothing) if there's nothing to sell.
-func sell(customer: Customer, seller := "", potion := "") -> bool:
-	if customer == null or not customer.is_waiting_at_counter():
-		return false
-	if potion == "":
-		potion = display.take_potion() if display else ""
-	if potion == "":
-		print("The display shelf is empty - brew some potions first")
+## Sells a customer the given potion (taken from a shelf by whoever is
+## serving); returns false (and sells nothing) if the customer isn't
+## waiting at the front of a line or there's no potion.
+func sell(customer: Customer, seller: String, potion: String) -> bool:
+	if customer == null or not customer.is_waiting_at_counter() or potion == "":
 		return false
 	var base := int(Inventory.type_info(potion).get("price", _potion_price))
 	var price := roundi(base * customer.price_multiplier)
@@ -62,7 +59,7 @@ func sell(customer: Customer, seller := "", potion := "") -> bool:
 	return true
 
 
-## Customers standing at the counter waiting to be served.
+## Customers at the front of a line, ready to be served.
 func waiting_customers() -> Array[Customer]:
 	var out: Array[Customer] = []
 	for node in customers_parent.get_children():
@@ -72,13 +69,20 @@ func waiting_customers() -> Array[Customer]:
 	return out
 
 
+## Customers inside waiting, in a line or for a place in one (hireable).
+func customers_in_line() -> Array[Customer]:
+	var out: Array[Customer] = []
+	for node in customers_parent.get_children():
+		var customer := node as Customer
+		if customer and customer.is_in_line():
+			out.append(customer)
+	return out
+
+
 func _nearest_waiting_customer(from: Vector2) -> Customer:
 	var best: Customer = null
 	var best_dist := _serve_range
-	for node in customers_parent.get_children():
-		var customer := node as Customer
-		if customer == null or not customer.is_waiting_at_counter():
-			continue
+	for customer in waiting_customers():
 		var dist := from.distance_to(customer.global_position)
 		if dist <= best_dist:
 			best = customer

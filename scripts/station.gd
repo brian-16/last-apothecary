@@ -57,12 +57,25 @@ var _away_time := 0.0
 
 
 func _ready() -> void:
+	add_to_group("stations")
 	_leave_grace = Config.get_value("stations.leave_grace", 0.5)
 	recipes = Config.get_value("recipes.%s" % config_key, [])
 	_body.texture = texture
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_show_idle()
+
+
+## Footprint used for placement (2x2 cells round the origin).
+const FOOTPRINT := Vector2(32, 32)
+
+
+static func all(tree: SceneTree, key: String) -> Array[Station]:
+	var out: Array[Station] = []
+	for node in tree.get_nodes_in_group("stations"):
+		if (node as Station).config_key == key and not node.is_queued_for_deletion():
+			out.append(node as Station)
+	return out
 
 
 func is_busy() -> bool:
@@ -157,7 +170,8 @@ func _start(occupant: Node2D) -> void:
 
 
 ## The products go to the Inventory, except what a Worker occupant takes
-## to carry (a Brewer carries its potions to the Display Shelf).
+## to carry (a Brewer carries its potions to a Display Shelf). Potions from
+## a brew the player ran go straight onto the emptiest shelf.
 func _complete() -> void:
 	var made := Inventory.roll_outputs(_recipe.get("outputs", {}))
 	var names: PackedStringArray = []
@@ -168,7 +182,11 @@ func _complete() -> void:
 	if _occupant is Worker:
 		rest = (_occupant as Worker).take_products(made)
 	for item: String in rest:
-		Inventory.add(item, rest[item])
+		if Inventory.is_potion(item):
+			for i in int(rest[item]):
+				PotionDisplay.stock_anywhere(get_tree(), item)
+		else:
+			Inventory.add(item, rest[item])
 	_release()
 	job_completed.emit()
 

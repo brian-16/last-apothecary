@@ -66,7 +66,9 @@
 	},
 	"inventory": {
 		"starting": {
-			"gold": 0
+			"gold": 60,
+			"mint_seed": 2,
+			"bloom_seed": 1
 		}
 	},
 	"hiring": {
@@ -106,5 +108,12 @@
 				"min": 800
 			}
 		]
+	},
+	"build": {
+		"cauldron": 100,
+		"seed_forge": 100,
+		"display_shelf": 50,
+		"customer_counter": 50,
+		"garden_plot": 20
 	}
 }

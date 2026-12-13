@@ -8,12 +8,11 @@ extends Node2D
 ## manually (the scheduled day-end close carries no penalty, §4).
 ## Child markers give the customers' route: DoorFront (on the sidewalk,
 ## facing the door), Inside (just inside the door), Exit (off the bottom of
-## the sidewalk; foot traffic is one-way).
+## the sidewalk; foot traffic is one-way). Inside, customers line up at the
+## store's CustomerCounters (claim_counter_spot).
 
 @export var customer_scene: PackedScene
 @export var door: OutsideDoor
-## Parent of Marker2D spots on the customer side of the counter.
-@export var counter_spots: Node
 ## Where spawned customers are added.
 @export var customers_parent: Node
 
@@ -25,7 +24,6 @@ var spawning_enabled := true:
 
 var _base_interval: float
 var _elapsed := 0.0
-var _claims: Dictionary = {}  # Marker2D -> Customer
 
 @onready var _door_front: Marker2D = $DoorFront
 @onready var _inside: Marker2D = $Inside
@@ -72,21 +70,28 @@ func exit_position() -> Vector2:
 	return _exit.global_position
 
 
-## Reserves a free spot at the counter. Spots free up automatically when
-## their customer is freed. Falls back to just inside the door if full.
-func claim_counter_spot(customer: Customer) -> Vector2:
-	for spot in counter_spots.get_children():
-		var holder: Variant = _claims.get(spot)
-		if holder == null or not is_instance_valid(holder):
-			_claims[spot] = customer
-			return (spot as Marker2D).global_position
-	return inside_position()
+## Puts the customer at the back of the shortest line with room (nearest
+## the door on ties) and returns that counter, or null if every line is full.
+func claim_counter_spot(customer: Customer) -> CustomerCounter:
+	if is_instance_valid(customer.counter) and customer.counter.place_of(customer) >= 0:
+		return customer.counter
+	var best: CustomerCounter = null
+	for counter in CustomerCounter.all(get_tree()):
+		if not counter.has_room():
+			continue
+		if best == null or counter.queue_size() < best.queue_size() or (
+				counter.queue_size() == best.queue_size()
+				and counter.global_position.distance_to(inside_position())
+				< best.global_position.distance_to(inside_position())):
+			best = counter
+	if best:
+		best.join(customer)
+	return best
 
 
 func release_counter_spot(customer: Customer) -> void:
-	for spot: Node in _claims.keys():
-		if _claims[spot] == customer:
-			_claims.erase(spot)
+	if is_instance_valid(customer.counter):
+		customer.counter.leave(customer)
 
 
 func _on_walked_out(_customer: Customer, reason: String) -> void:

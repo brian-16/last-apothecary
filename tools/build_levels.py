@@ -2,7 +2,8 @@
 props and the gameplay nodes (doors, stations, spawns, spawner...).
 
 Layout conventions:
-- Rooms are 30x17 cells of 16 px (480x272; the screen shows 270).
+- The garden is 30x17 cells of 16 px (480x272; the screen shows 270); the
+  store is bigger (40x24) and the camera follows the player round it.
 - Room roots, Decor and Counter are Y-sorted; every prop's origin is the
   bottom of its floor footprint (see scripts/prop.gd).
 - Flat things draw under everything via z_index: tiles -2, rugs/plots/
@@ -90,37 +91,48 @@ DOOR_SHAPE = '[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]\
 
 # --- Store ---------------------------------------------------------------------
 
-# Store layout: a long bar runs down the left (x 128..144, y 32..208) with
-# the staff area behind it (garden door, Cauldron, Seed Forge, Display
-# Shelf) and a passage below its end (y 208..256). The right is open floor
-# for customers. The room isn't a plain box: the wall juts in at the top
-# right corner (a wall block's top shows as wall-top tiles, its south side
-# as wall face), and the bottom wall steps up to frame a dining alcove.
-STORE_NOTCH_TOP_RIGHT = range(22, 26)  # cols; wall down to row 3 (y 64)
-STORE_BOTTOM_WALL_DEEP = range(16, 20)  # cols whose bottom wall is 3 rows (y 224..)
-BAR_X = 128             # bar footprint x 128..144
-BAR_TOP, BAR_BOTTOM = 32, 208
-SPOT_X = 156            # customers queue just right of the bar
+# Store layout (40x24 cells, 640x384; the camera follows the player): an
+# L-shaped shop. The top of the L is the main hall, the full width from the
+# garden door (left wall) to the street door (right wall, onto the
+# sidewalk); its bottom-right corner is cut away (a cobbled back yard), and
+# the foot of the L below the hall's left part is the workshop wing.
+#  - Customers come in on the right and line up at a column of customer
+#    counters in the middle of the hall (each counter: two bar tiles, a
+#    line of up to three on its right, staff serve from its left).
+#  - Staff side, left of the counters: two Display Shelves, the Seed Forge
+#    and the garden door; the Cauldron is in the workshop wing below.
+#  - Customer side: small tables with stools, clear of the lines.
+# Workers and customers route round everything on the room's walk grid
+# (scripts/room.gd probes the colliders), so furniture the player adds from
+# the Build menu just becomes something to walk round.
+STORE_COLS, STORE_ROWS = 40, 24
+STORE_RIGHT_WALL = 36      # col of the street wall (sidewalk to its right)
+STORE_HALL_BOTTOM = 15     # row of the wall under the hall's right part
+STORE_WING_RIGHT = 25      # col of the wing's right wall
+COUNTER_X = 264            # centre of the counter column (col 16)
+COUNTER_BOTTOMS = (80, 144, 208)
+SHELVES = ((200, 64), (200, 176))
 
 
 def store_cells() -> dict:
     c = {}
-    for y in range(ROWS):
-        for x in range(COLS):
-            if x >= 27:
+    for y in range(STORE_ROWS):
+        for x in range(STORE_COLS):
+            yard = x > STORE_WING_RIGHT and y > STORE_HALL_BOTTOM
+            if x > STORE_RIGHT_WALL or yard:
                 t = art.STORE_COBBLE
-            elif y == 0 or y == ROWS - 1 or x in (0, 26):
-                t = art.STORE_THRESHOLD if (x in (0, 26) and y in DOOR_ROWS) else art.STORE_WALL_TOP
-            elif x in STORE_NOTCH_TOP_RIGHT and y <= 3:
-                t = art.STORE_WALL_FACE if y == 3 else art.STORE_WALL_TOP
+            elif x in (0, STORE_RIGHT_WALL) and y in DOOR_ROWS:
+                t = art.STORE_THRESHOLD
+            elif (y == 0 or x in (0, STORE_RIGHT_WALL) or y == STORE_ROWS - 1
+                  or (y == STORE_HALL_BOTTOM and x >= STORE_WING_RIGHT)
+                  or (x == STORE_WING_RIGHT and y >= STORE_HALL_BOTTOM)):
+                t = art.STORE_WALL_TOP
             elif y == 1:
                 t = art.STORE_WALL_FACE
-            elif x in STORE_BOTTOM_WALL_DEEP and y >= 14:
-                t = art.STORE_WALL_TOP
-            elif 9 <= x <= 12 and 2 <= y <= 13:
-                t = art.STORE_FLOOR_STONE   # the queue along the bar
-            elif 20 <= x <= 25 and y >= 13:
-                t = art.STORE_FLOOR_DARK    # dining alcove
+            elif 17 <= x <= 20 and 2 <= y <= 14:
+                t = art.STORE_FLOOR_STONE   # where the lines form
+            elif y > STORE_HALL_BOTTOM or (y == STORE_HALL_BOTTOM and x < STORE_WING_RIGHT):
+                t = art.STORE_FLOOR_DARK    # workshop wing
             else:
                 t = art.STORE_FLOOR
             c[(x, y)] = t
@@ -131,7 +143,10 @@ def build_store() -> None:
     s = Scene()
     room = s.res("Script", "res://scripts/room.gd")
     s.node('[node name="Store" type="Node2D"]', "y_sort_enabled = true", f"script = {room}",
-           'room_id = &"store"')
+           'room_id = &"store"', f"cols = {STORE_COLS}", f"rows = {STORE_ROWS}",
+           "probe_physics = true",
+           # Hall floor below the wall face, and the workshop wing.
+           "build_rects = Array[Rect2i]([Rect2i(1, 2, 35, 13), Rect2i(1, 15, 24, 8)])")
     s.node('[node name="Tiles" type="TileMapLayer" parent="."]', "z_index = -2",
            f"tile_map_data = {tile_data(store_cells())}",
            f'tile_set = {s.res("TileSet", "res://assets/art/store_tileset.tres")}')
@@ -142,44 +157,36 @@ def build_store() -> None:
            "color = Color(0.56, 0.42, 0.34, 1)")
     s.node('[node name="Lights" type="Node2D" parent="."]')
     for name, x, y, scale, energy in (
-            ("CauldronFire", 56, 200, 1.6, 0.75),
-            ("ForgeFire", 40, 76, 1.3, 0.55),
-            ("DisplayGlow", 94, 34, 1.0, 0.5),
-            ("BarCandleUpper", 136, 80, 1.2, 0.5),
-            ("BarCandleLower", 136, 176, 1.2, 0.5),
-            ("DoorLantern", 400, 136, 1.2, 0.5),
-            ("HangingLampFloor", 216, 40, 1.1, 0.5),
-            ("HangingLampCorner", 384, 72, 1.0, 0.5),
-            ("DiningAlcove", 364, 236, 1.1, 0.45),
+            ("CauldronFire", 88, 300, 1.6, 0.75),
+            ("ForgeFire", 56, 92, 1.3, 0.55),
+            ("ShelfGlowTop", 200, 44, 1.0, 0.5),
+            ("ShelfGlowBottom", 200, 156, 1.0, 0.5),
+            ("CounterCandleTop", COUNTER_X, 56, 1.1, 0.5),
+            ("CounterCandleMid", COUNTER_X, 120, 1.1, 0.5),
+            ("CounterCandleBottom", COUNTER_X, 184, 1.1, 0.5),
+            ("DoorLantern", 560, 136, 1.2, 0.5),
+            ("HangingLampLeft", 424, 48, 1.1, 0.5),
+            ("HangingLampRight", 504, 48, 1.1, 0.45),
+            ("HallFloor", 448, 160, 1.3, 0.4),
+            ("WingLamp", 240, 300, 1.4, 0.45),
             ("SconceTop", 14, 64, 0.8, 0.45),
-            ("SconceBottom", 14, 208, 0.8, 0.45)):
+            ("SconceBottom", 14, 208, 0.8, 0.45),
+            ("SconceWing", 14, 320, 0.8, 0.45)):
         s.node(f'[node name="{name}" type="PointLight2D" parent="Lights"]',
                f"position = Vector2({x}, {y})", "color = Color(1, 0.72, 0.42, 1)",
                f"energy = {energy}", 'texture = SubResource("GradientTexture2D_light")',
                f"texture_scale = {scale}")
 
-    # Rug along the customer queue (counter spots at x=SPOT_X, y 56..176).
+    # Rug along the customer lines.
     s.node('[node name="Rug" type="Sprite2D" parent="."]', "z_index = -1",
-           f"position = Vector2({BAR_X + 18}, 36)", f'texture = {s.tex("rug")}', "centered = false")
-    # Where the player stands behind the bar to serve.
-    s.node('[node name="CashierSpot" type="ColorRect" parent="."]', "z_index = -1",
-           "offset_left = 104.0", "offset_top = 112.0", "offset_right = 120.0", "offset_bottom = 128.0",
-           "mouse_filter = 2", "color = Color(0.9, 0.75, 0.2, 0.6)")
+           "position = Vector2(286, 40)", f'texture = {s.tex("rug")}', "centered = false")
 
-    # The bar: a column of bar-top segments (Y-sorted individually) raised
-    # COUNTER_HEIGHT above their footprint, the front panel on the last one.
-    # It meets the back wall, so the only way around is the passage below.
-    h = art.COUNTER_HEIGHT
-    s.node('[node name="Counter" type="StaticBody2D" parent="."]', "y_sort_enabled = true")
-    s.node('[node name="BarShape" type="CollisionShape2D" parent="Counter"]',
-           f"position = Vector2({BAR_X + 8}, {(BAR_TOP + BAR_BOTTOM) // 2})",
-           'shape = SubResource("RectangleShape2D_bar")')
-    bottoms = list(range(BAR_TOP + 16, BAR_BOTTOM + 1, 16))
-    for i, b in enumerate(bottoms):
-        tex = "counter_end" if b == BAR_BOTTOM else "counter_mid"
-        s.node(f'[node name="Bar{i + 1}" type="Sprite2D" parent="Counter"]',
-               f"position = Vector2({BAR_X}, {b})", f"texture = {s.tex(tex)}", "centered = false",
-               f"offset = Vector2(0, {-(16 + h)})")
+    # Customer counters (scenes/CustomerCounter.tscn); more can be bought.
+    counter = s.res("PackedScene", "res://scenes/CustomerCounter.tscn")
+    s.node('[node name="Counters" type="Node2D" parent="."]', "y_sort_enabled = true")
+    for i, b in enumerate(COUNTER_BOTTOMS, start=1):
+        s.node(f'[node name="Counter{i}" parent="Counters" instance={counter}]',
+               f"position = Vector2({COUNTER_X}, {b})")
     light = (
         '[sub_resource type="Gradient" id="Gradient_light"]\n'
         'offsets = PackedFloat32Array(0, 0.35, 1)\n'
@@ -187,89 +194,85 @@ def build_store() -> None:
         '[sub_resource type="GradientTexture2D" id="GradientTexture2D_light"]\n'
         'gradient = SubResource("Gradient_light")\nwidth = 128\nheight = 128\n'
         'fill = 1\nfill_from = Vector2(0.5, 0.5)\nfill_to = Vector2(0.5, 0)')
-    counter_shapes = ('[sub_resource type="RectangleShape2D" id="RectangleShape2D_bar"]\n'
-                      f'size = Vector2(16, {BAR_BOTTOM - BAR_TOP})')
 
     s.node('[node name="Decor" type="Node2D" parent="."]', "y_sort_enabled = true")
     d = "Decor"
-    # On the bar top (drawn just after their segment).
-    for name, tex, b in (("Mug1", "mug", 80), ("Candle1", "candle", 128), ("Mug2", "mug", 176)):
-        s.prop(d, name, tex, BAR_X + 8, b + 0.5, lift=h + 4.5)
-    # Wall decor (non-solid; origin = base of the wall face it hangs on:
-    # y 32 for the back wall, y 64 for the jutting corner block).
+    # Wall decor (non-solid; origin = base of the wall face it hangs on).
     for name, tex, x, y in (
-            ("WindowFloor", "window", 184, 32),
-            ("LampFloor", "hanging_lamp", 216, 32),
-            ("Board", "board", 264, 32),
-            ("BannerFloor", "banner_red", 296, 32),
-            ("WindowCorner", "window", 328, 32),
-            ("BannerCornerGreen", "banner_green", 366, 64),
-            ("LampCorner", "hanging_lamp", 384, 64),
-            ("BannerCornerRed", "banner_red", 402, 64),
+            ("WindowHallLeft", "window", 312, 32),
+            ("BannerHallLeft", "banner_red", 344, 32),
+            ("Board", "board", 376, 32),
+            ("LampHallLeft", "hanging_lamp", 424, 32),
+            ("WindowHallMid", "window", 456, 32),
+            ("LampHallRight", "hanging_lamp", 504, 32),
+            ("BannerHallRight", "banner_green", 536, 32),
             ("SconceLeft1", "sconce", 8, 72),
             ("SconceLeft2", "sconce", 8, 216),
-            ("WindowRight1", "window", 424, 96),
-            ("WindowRight2", "window", 424, 192)):
+            ("SconceLeft3", "sconce", 8, 328)):
         s.prop(d, name, tex, x, y)
 
     # Furniture: (name, texture, x, base y, footprint). Footprints cover only
     # the bottom of each piece, so characters walk behind its upper part.
-    # Customer-side pieces stay clear of the straight lanes customers walk
-    # from the door (400, 151) to the counter spots (SPOT_X, 56..176).
     for name, tex, x, y, fp in (
-            # Behind the bar.
+            # Staff side of the hall.
             ("BottleShelf", "shelf", 40, 40, (30, 8)),
+            ("Hutch", "hutch", 112, 40, (30, 8)),
             ("PlantDoorTop", "plant", 24, 108, (10, 6)),
             ("PlantDoorBottom", "plant_tall", 24, 176, (10, 6)),
-            ("BarrelStack", "barrels", 36, 256, (30, 12)),
-            ("Crate", "crate", 96, 256, (14, 8)),
-            # Customer floor: small tables with stools, clutter at the edges.
-            ("TableTopLeft", "table_round", 232, 60, (26, 8)),
-            ("StoolTopLeftA", "stool", 210, 62, (8, 4)),
-            ("StoolTopLeftB", "stool", 254, 62, (8, 4)),
-            ("TableTopMid", "table_round", 300, 64, (26, 8)),
-            ("StoolTopMidA", "stool", 278, 66, (8, 4)),
-            ("StoolTopMidB", "stool", 322, 66, (8, 4)),
-            ("CornerTable", "table_round", 384, 90, (26, 8)),
-            ("CornerStoolLeft", "stool", 362, 92, (8, 4)),
-            ("CornerStoolRight", "stool", 406, 92, (8, 4)),
-            ("PlantByDoorTop", "plant", 402, 112, (10, 6)),
-            ("PlantByDoorBottom", "plant_tall", 402, 186, (10, 6)),
-            ("TableBottomLeft", "table_round", 216, 236, (26, 8)),
-            ("StoolBottomLeftA", "stool", 194, 238, (8, 4)),
-            ("StoolBottomLeftB", "stool", 238, 238, (8, 4)),
-            ("CratesBottom", "crates", 170, 256, (30, 12)),
-            ("DiningTable", "table_round", 330, 210, (26, 8)),
-            ("DiningStoolLeft", "stool", 308, 212, (8, 4)),
-            ("DiningStoolRight", "stool", 352, 212, (8, 4)),
-            ("AlcoveTable", "table_set", 354, 254, (44, 10)),  # the recessed alcove
-            ("AlcoveBarrels", "barrels", 398, 256, (30, 12)),
-            ("CheeseShelf", "cheese_shelf", 304, 222, (30, 8))):
+            # Workshop wing, along its walls.
+            ("WineRack", "wine_rack", 40, 364, (30, 8)),
+            ("BarrelRack", "barrel_rack", 152, 364, (30, 8)),
+            ("BigCrate", "big_crate", 200, 364, (30, 10)),
+            ("BarrelStack", "barrels", 368, 364, (30, 12)),
+            ("Crate", "crate", 336, 364, (14, 8)),
+            ("Cabinet", "cabinet", 372, 276, (30, 8)),
+            ("SwordRack", "sword_rack", 312, 276, (30, 8)),
+            # Customer side: tables with stools, clutter by the walls.
+            ("TableTopLeft", "table_round", 400, 76, (26, 8)),
+            ("StoolTopLeftA", "stool", 378, 78, (8, 4)),
+            ("StoolTopLeftB", "stool", 422, 78, (8, 4)),
+            ("TableTopRight", "table_round", 496, 76, (26, 8)),
+            ("StoolTopRightA", "stool", 474, 78, (8, 4)),
+            ("StoolTopRightB", "stool", 518, 78, (8, 4)),
+            ("TableBottomLeft", "table_round", 400, 204, (26, 8)),
+            ("StoolBottomLeftA", "stool", 378, 206, (8, 4)),
+            ("StoolBottomLeftB", "stool", 422, 206, (8, 4)),
+            ("TableBottomRight", "table_round", 496, 204, (26, 8)),
+            ("StoolBottomRightA", "stool", 474, 206, (8, 4)),
+            ("StoolBottomRightB", "stool", 518, 206, (8, 4)),
+            ("PlantByDoorTop", "plant", 562, 106, (10, 6)),
+            ("PlantByDoorBottom", "plant_tall", 562, 184, (10, 6)),
+            ("CheeseShelf", "cheese_shelf", 552, 40, (30, 8)),
+            ("CratesHall", "crates", 548, 238, (30, 12)),
+            # The back yard outside (cobbles beyond the hall's lower wall).
+            ("YardBarrels", "barrels", 456, 312, (30, 12)),
+            ("YardCrates", "crates", 520, 344, (30, 12)),
+            ("YardBarrel", "barrel", 560, 300, (14, 8))):
         s.prop(d, name, tex, x, y, fp)
     # A drink on each table.
-    for name, tex, x, b in (("MugTopLeft", "mug", 232, 60), ("MugTopMid", "mug", 300, 64),
-                            ("MugCorner", "mug", 384, 90), ("MugBottomLeft", "mug", 216, 236),
-                            ("MugDining", "mug", 330, 210)):
-        s.prop(d, name, tex, x, b + 0.5, lift=14)
-    s.prop(d, "CandleAlcove", "candle", 354, 254.5, lift=12)
+    for name, x, b in (("MugTopLeft", 400, 76), ("MugTopRight", 496, 76),
+                       ("MugBottomLeft", 400, 204), ("MugBottomRight", 496, 204)):
+        s.prop(d, name, "mug", x, b + 0.5, lift=14)
 
-    # The Display Shelf: brewed potions are stocked here (F) and sold from it.
-    s.node(f'[node name="PotionDisplay" parent="." '
-           f'instance={s.res("PackedScene", "res://scenes/PotionDisplay.tscn")}]',
-           "position = Vector2(94, 44)")
-
+    # Display Shelves: brewed potions are stocked here and served from them.
+    display = s.res("PackedScene", "res://scenes/PotionDisplay.tscn")
+    for i, (x, y) in enumerate(SHELVES, start=1):
+        s.node(f'[node name="PotionDisplay{i}" parent="." instance={display}]',
+               f"position = Vector2({x}, {y})")
     station = s.res("PackedScene", "res://scenes/Station.tscn")
-    s.node(f'[node name="SeedForge" parent="." instance={station}]', "position = Vector2(40, 80)",
+    s.node(f'[node name="SeedForge" parent="." instance={station}]', "position = Vector2(56, 88)",
            'job_name = "Fuse"', 'config_key = "seed_forge"', 'book_title = "Seed Forge Book"',
            f'texture = {s.tex("seed_forge")}')
-    s.node(f'[node name="Cauldron" parent="." instance={station}]', "position = Vector2(56, 208)",
+    s.node(f'[node name="Cauldron" parent="." instance={station}]', "position = Vector2(88, 296)",
            'job_name = "Brew"', 'config_key = "cauldron"', 'book_title = "Cauldron Book"',
            f'texture = {s.tex("cauldron")}')
 
+    w, h = STORE_COLS * 16, STORE_ROWS * 16
+    side = STORE_RIGHT_WALL * 16 + 16  # sidewalk's left edge
     solid = s.res("Script", "res://scripts/solid_rects.gd")
     s.node('[node name="ScreenBounds" type="StaticBody2D" parent="."]', f"script = {solid}")
-    for name, l, t, r, b in (("Left", -16, 0, 0, 270), ("Right", 480, 0, 496, 270),
-                             ("SidewalkTop", 432, -16, 480, 0), ("SidewalkBottom", 432, 270, 480, 286)):
+    for name, l, t, r, b in (("Left", -16, 0, 0, h), ("Right", w, 0, w + 16, h),
+                             ("SidewalkTop", side, -16, w, 0), ("SidewalkBottom", side, h, w, h + 16)):
         s.node(f'[node name="{name}" type="ColorRect" parent="ScreenBounds"]', "visible = false",
                f"offset_left = {l}.0", f"offset_top = {t}.0", f"offset_right = {r}.0",
                f"offset_bottom = {b}.0", "mouse_filter = 2")
@@ -280,33 +283,29 @@ def build_store() -> None:
            'target_room = &"garden"')
     s.node('[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToGarden"]',
            'shape = SubResource("RectangleShape2D_door")')
+    dx = STORE_RIGHT_WALL * 16
     s.node('[node name="DoorToOutside" type="TextureRect" parent="."]', "z_index = -1",
-           "offset_left = 416.0", "offset_top = 112.0", "offset_right = 432.0", "offset_bottom = 160.0",
-           "mouse_filter = 2", f'texture = {s.tex("door")}',
+           f"offset_left = {dx}.0", "offset_top = 112.0", f"offset_right = {dx + 16}.0",
+           "offset_bottom = 160.0", "mouse_filter = 2", f'texture = {s.tex("door")}',
            f'script = {s.res("Script", "res://scripts/outside_door.gd")}')
 
     s.node('[node name="Spawns" type="Node2D" parent="."]')
     s.node('[node name="garden" type="Marker2D" parent="Spawns"]', "position = Vector2(36, 135)")
-    s.node('[node name="CounterSpots" type="Node2D" parent="."]')
-    for i, y in enumerate((128, 104, 152, 80, 176, 56), start=1):
-        s.node(f'[node name="Spot{i}" type="Marker2D" parent="CounterSpots"]', f"position = Vector2({SPOT_X}, {y})")
     s.node('[node name="Customers" type="Node2D" parent="."]', "y_sort_enabled = true")
     s.node('[node name="CustomerSpawner" type="Node2D" parent="." '
-           'node_paths=PackedStringArray("door", "counter_spots", "customers_parent")]',
-           "position = Vector2(456, -16)",
+           'node_paths=PackedStringArray("door", "customers_parent")]',
+           f"position = Vector2({side + 16}, -16)",
            f'script = {s.res("Script", "res://scripts/customer_spawner.gd")}',
            f'customer_scene = {s.res("PackedScene", "res://scenes/Customer.tscn")}',
-           'door = NodePath("../DoorToOutside")', 'counter_spots = NodePath("../CounterSpots")',
-           'customers_parent = NodePath("../Customers")')
-    for name, y in (("DoorFront", 151), ("Inside", 151), ("Exit", 302)):
-        x = -56 if name == "Inside" else 0
+           'door = NodePath("../DoorToOutside")', 'customers_parent = NodePath("../Customers")')
+    for name, x, y in (("DoorFront", 0, 151), ("Inside", -56, 151), ("Exit", 0, h + 32)):
         s.node(f'[node name="{name}" type="Marker2D" parent="CustomerSpawner"]', f"position = Vector2({x}, {y})")
     s.node('[node name="CounterService" type="Node" parent="." '
-           'node_paths=PackedStringArray("customers_parent", "display")]',
+           'node_paths=PackedStringArray("customers_parent")]',
            f'script = {s.res("Script", "res://scripts/counter_service.gd")}',
-           'customers_parent = NodePath("../Customers")', 'display = NodePath("../PotionDisplay")')
+           'customers_parent = NodePath("../Customers")')
 
-    (ROOT / "scenes" / "Store.tscn").write_text(s.text(DOOR_SHAPE + "\n\n" + counter_shapes + "\n\n" + light), newline="\n")
+    (ROOT / "scenes" / "Store.tscn").write_text(s.text(DOOR_SHAPE + "\n\n" + light), newline="\n")
 
 
 # --- Garden --------------------------------------------------------------------
@@ -324,13 +323,11 @@ TERRACES = (
     (3, 6, 16, 4),
 )
 STAIRS_COL = 11
-# Plots per terrace (tile coordinates), one row on each, mirrored about the
-# stairs; a worker tends a plot from the tile to its left.
-GARDEN_PLOTS = (
-    [(x, 2) for x in (8, 10, 12, 14)]                       # level 3
-    + [(x, 6) for x in (5, 7, 9, 13, 15, 17)]               # level 2
-    + [(x, 10) for x in (3, 5, 7, 9, 13, 15, 17, 19)]       # level 1
-)
+# The garden starts with a row of plots on the lowest terrace (tile
+# coordinates); the player places more from the Build menu on any
+# plantable cell (see plantable_cells). A worker tends a plot from the tile
+# to its left.
+GARDEN_PLOTS = [(x, 10) for x in (5, 7, 9, 13, 15, 17)]  # starter plots, lowest terrace
 
 
 def terrace_at(x: int, y: int):
@@ -449,7 +446,7 @@ def build_garden() -> None:
     s = Scene()
     s.node('[node name="Garden" type="Node2D"]', "y_sort_enabled = true",
            f'script = {s.res("Script", "res://scripts/garden.gd")}', 'room_id = &"garden"',
-           "__BLOCKED__")
+           "__BLOCKED__", "__PLANTABLE__")
     s.node('[node name="Tiles" type="TileMapLayer" parent="."]', "z_index = -2",
            f"tile_map_data = {tile_data(garden_cells())}",
            f'tile_set = {s.res("TileSet", "res://assets/art/garden_tileset.tres")}')
@@ -466,6 +463,11 @@ def build_garden() -> None:
                f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + T}.0",
                f"offset_bottom = {y + T}.0",
                f'ready_texture = {s.tex(f"crop_ready_{(i - 1) % 6 + 1}")}')
+    decor_cells = set()  # cells under non-solid props (no plots there)
+
+    def decor(name, tex, x, y):
+        s.prop(d, name, tex, x, y)
+        decor_cells.update({(int(x) // T, (int(y) - 1) // T), (int(x) // T, (int(y) - 17) // T)})
     s.node('[node name="Basket" type="TextureRect" parent="."]', "offset_left = 420.0",
            "offset_top = 84.0", "offset_right = 444.0", "offset_bottom = 108.0", "mouse_filter = 2",
            f'texture = {s.tex("basket")}')
@@ -498,9 +500,9 @@ def build_garden() -> None:
     # Lowest terrace, left strip: the well among lavender.
     solid("Well", "well", 25, 58, (14, 8))
     for i, (x, y) in enumerate(((40, 40), (22, 96), (40, 124)), start=1):
-        s.prop(d, f"Lavender{i}", "lavender", x, y)
+        decor(f"Lavender{i}", "lavender", x, y)
     # Lowest terrace, right strip: the scarecrow watching over the hill.
-    s.prop(d, "Scarecrow", "scarecrow", 336, 70)
+    decor("Scarecrow", "scarecrow", 336, 70)
     # Beehives, hay and lamp on the grass by the door.
     for i, x in enumerate((392, 410, 428), start=1):
         solid(f"Beehive{i}", "beehive", x, 44, (12, 6))
@@ -514,9 +516,9 @@ def build_garden() -> None:
         (420, 200), (436, 238), (376, 74), (380, 104),         # grass by the door
     ]
     for i, (x, y) in enumerate(spots, start=1):
-        s.prop(d, f"Flower{i}", flowers[i % len(flowers)], x, y)
-    s.prop(d, "Bush1", "bush", 456, 210)
-    s.prop(d, "Bush2", "bush", 448, 238)
+        decor(f"Flower{i}", flowers[i % len(flowers)], x, y)
+    decor("Bush1", "bush", 456, 210)
+    decor("Bush2", "bush", 448, 238)
 
     solid_script = s.res("Script", "res://scripts/solid_rects.gd")
     # Invisible colliders along the terrace walls and curbs (gaps for the stairs).
@@ -557,6 +559,20 @@ def build_garden() -> None:
                 blocked.add((cx, cy))
     flat = ", ".join(f"{x}, {y}" for x, y in sorted(blocked, key=lambda c: (c[1], c[0])))
     s.nodes[0] = s.nodes[0].replace("__BLOCKED__", f"blocked_cells = PackedVector2Array({flat})")
+
+    # Where the player may place new plots: open soil or grass, not the path,
+    # the stairs' column, a prop, or the rows the tree canopies cover.
+    plantable = set()
+    for y in range(2, ROWS - 2):
+        for x in range(1, COLS - 1):
+            if (x, y) in blocked or (x, y) in path or (x, y) in decor_cells:
+                continue
+            t = terrace_at(x, y)
+            if t is not None and x == STAIRS_COL:
+                continue
+            plantable.add((x, y))
+    flat = ", ".join(f"{x}, {y}" for x, y in sorted(plantable, key=lambda c: (c[1], c[0])))
+    s.nodes[0] = s.nodes[0].replace("__PLANTABLE__", f"plantable_cells = PackedVector2Array({flat})")
 
     (ROOT / "scenes" / "Garden.tscn").write_text(s.text(DOOR_SHAPE), newline="\n")
 

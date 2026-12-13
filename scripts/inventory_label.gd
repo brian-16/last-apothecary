@@ -1,7 +1,7 @@
 extends Label
-## Top-right HUD text: gold, each herb type, seeds, e.g.
-## "Gold: 10 | Mint: 2 Root: 1 Bloom: 0 | Seeds: 0". Potions are shown per
-## type by PotionShelf.
+## Top-right HUD text: gold, the herb types in stock, seeds, e.g.
+## "Gold: 10 | Mint 2 Root 1 | Seeds: 3" (with seven herb types only the
+## ones you have are listed). Potions are shown per type by PotionShelf.
 
 
 func _ready() -> void:
@@ -12,6 +12,9 @@ func _ready() -> void:
 func _refresh() -> void:
 	var herbs: PackedStringArray = []
 	for type in Inventory.herb_types:
-		herbs.append("%s: %d" % [type.name, Inventory.count(type.id)])
+		if Inventory.count(type.id) > 0:
+			herbs.append("%s %d" % [type.name, Inventory.count(type.id)])
+	if herbs.is_empty():
+		herbs.append("No herbs")
 	text = "Gold: %d | %s | Seeds: %d" % [
 		Inventory.count("gold"), " ".join(herbs), Inventory.count("seed")]

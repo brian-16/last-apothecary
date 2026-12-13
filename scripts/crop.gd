@@ -1,9 +1,14 @@
 class_name Crop
 extends TextureRect
 ## A garden plot: one tile of tilled soil holding a single plant of one herb
-## type (Inventory.herb_types: Mint, Root...; its "crop" texture is the
-## mature plant). The garden has a row of them on each terrace. Starts EMPTY; once
-## planted it grows
+## type (Inventory.herb_types: Mint, Lavender...). A herb's "stages" (three
+## textures: sprout, growing, ripe) draw its growth; herbs with only a
+## "crop" texture use the shared sprout/growing art and that as the ripe
+## plant. The garden starts with a few plots and the player places more
+## (Build menu). A plot starts EMPTY. Nothing is sown until the player picks
+## one of their seeds for it (E at the plot, SeedPopup): the seed is taken
+## from the Inventory and the plot is RESERVED for it (a seed bag marks the
+## tile) until a garden worker comes and plants it. Then it grows
 ## SEED -> GROWING -> READY,
 ## crops.stage_time seconds per stage (data/config.json). Ready plants
 ## rustle until a worker harvests them, which leaves the bed EMPTY again.
@@ -23,14 +28,19 @@ const SWAY_PERIOD := 1.2  # seconds per full rustle
 var stage: Stage = Stage.EMPTY
 ## Herb type id growing here ("" while empty).
 var herb := ""
+## Seed type id the player picked for this empty plot ("" if none).
+var reserved_seed := ""
 
 var _stage_time: float
 var _elapsed := 0.0
 var _plants: Array[Sprite2D] = []
 var _sway: Tween
+var _stage_textures: Array = []  # [sprout, growing, ripe] for this herb
+var _marker: Sprite2D  # seed bag shown while reserved
 
 
 func _ready() -> void:
+	add_to_group("plots")
 	_stage_time = Config.get_value("crops.stage_time", 30.0)
 	for child in $Plants.get_children():
 		_plants.append(child as Sprite2D)
@@ -45,10 +55,51 @@ func is_ready() -> bool:
 	return stage == Stage.READY
 
 
-## Sows the bed with a herb type (a worker finished planting).
+## Empty, with a seed picked and waiting for a worker to plant it.
+func is_reserved() -> bool:
+	return stage == Stage.EMPTY and reserved_seed != ""
+
+
+## Empty and free for the player to pick a seed for.
+func can_reserve() -> bool:
+	return stage == Stage.EMPTY and reserved_seed == ""
+
+
+## The player picked a seed for this plot: takes one from the Inventory and
+## marks the plot for a worker to plant. Returns false if there's none left.
+func reserve(seed_id: String) -> bool:
+	if not can_reserve() or not Inventory.remove_all({seed_id: 1}):
+		return false
+	reserved_seed = seed_id
+	if _marker == null:
+		_marker = Sprite2D.new()
+		_marker.name = "SeedMarker"
+		_marker.position = Vector2(8, 8)
+		_marker.scale = Vector2(0.75, 0.75)
+		add_child(_marker)
+	var icon: String = Inventory.type_info(seed_id).get("icon", "")
+	_marker.texture = load(icon) as Texture2D if icon != "" else null
+	_marker.visible = true
+	return true
+
+
+## The herb the reserved seed grows ("" if not reserved).
+func reserved_herb() -> String:
+	return Inventory.type_info(reserved_seed).get("herb", "") if reserved_seed != "" else ""
+
+
+## Sows the bed with a herb type (a worker finished planting); clears the
+## reservation.
 func plant(herb_id: String) -> void:
 	herb = herb_id
-	var crop_path: String = Inventory.type_info(herb_id).get("crop", "")
+	reserved_seed = ""
+	if _marker:
+		_marker.visible = false
+	var info := Inventory.type_info(herb_id)
+	_stage_textures = []
+	for path: String in info.get("stages", []):
+		_stage_textures.append(load(path))
+	var crop_path: String = info.get("crop", "")
 	if crop_path != "":
 		ready_texture = load(crop_path)
 	_elapsed = 0.0
@@ -79,6 +130,8 @@ func _process(delta: float) -> void:
 func _set_stage(value: Stage) -> void:
 	stage = value
 	var plant_texture: Texture2D = [null, sprout_texture, growing_texture, ready_texture][stage]
+	if stage != Stage.EMPTY and _stage_textures.size() == 3:
+		plant_texture = _stage_textures[stage - 1]
 	for plant_sprite in _plants:
 		plant_sprite.texture = plant_texture
 	_set_rustling(stage == Stage.READY)

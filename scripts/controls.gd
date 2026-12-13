@@ -10,10 +10,11 @@ const ACTIONS: Array[Array] = [
 	["move_down", "Move down"],
 	["move_left", "Move left"],
 	["move_right", "Move right"],
-	["interact", "Interact: open a station's book, brew/fuse in it, sell to a customer at the bar"],
+	["interact", "Interact: open a station's book, brew/fuse in it, sell to a customer at a counter, pick a seed for an empty garden plot"],
 	["open_book", "Open / close the station book"],
-	["hire", "Hire the customer waiting at the bar next to you (50 gold)"],
+	["hire", "Hire the customer waiting in line next to you (50 gold)"],
 	["assign_worker", "Cycle the nearby worker's job: Garden > Brewer > Fuser > Server"],
+	["build_menu", "Open / close the Build & Seed Shop (pauses the game)"],
 	["toggle_door", "Open / close the shop door"],
 	["next_phase", "Skip to the next phase of the day"],
 	["debug_gold", "Debug: add 1000 gold"],
@@ -24,6 +25,10 @@ const EXTRAS: Array[Array] = [
 	["W / S (book open)", "Select a recipe"],
 	["Esc (book open)", "Close the book"],
 	["Left click (book open)", "Brew/fuse the clicked recipe"],
+	["Left click (shop open)", "Buy the clicked station or seed"],
+	["Left click (placing)", "Place the bought station / plot"],
+	["Right click / Esc (placing)", "Cancel placing (refunds the gold)"],
+	["Left click (seed popup)", "Plant the clicked seed in the plot"],
 ]
 
 
@@ -42,7 +47,7 @@ static func keys_for(action: StringName) -> String:
 static func describe() -> String:
 	var lines: PackedStringArray = ["=== Controls ==="]
 	for entry in ACTIONS:
-		lines.append("  %-24s %s" % [keys_for(entry[0]), entry[1]])
+		lines.append("  %-28s %s" % [keys_for(entry[0]), entry[1]])
 	for entry in EXTRAS:
-		lines.append("  %-24s %s" % [entry[0], entry[1]])
+		lines.append("  %-28s %s" % [entry[0], entry[1]])
 	return "\n".join(lines)

@@ -1,7 +1,7 @@
 class_name Hiring
 extends Node
 ## Hiring and staff management (design doc §10).
-##  - "hire" (H) next to a customer waiting at the counter (within
+##  - "hire" (H) next to a customer waiting in a counter line (within
 ##    hiring.hire_range) hires them: they leave the queue, the player pays
 ##    hiring.cost gold, and they become a Worker on the spot, keeping their
 ##    look (a Knight customer becomes a Knight worker), with a weighted
@@ -78,7 +78,7 @@ func _nearest_waiting_customer(from: Vector2) -> Customer:
 	var best: Customer = null
 	var best_dist := _hire_range
 	for node in get_tree().get_nodes_in_group("counter_service"):
-		for customer in (node as CounterService).waiting_customers():
+		for customer in (node as CounterService).customers_in_line():
 			var dist := from.distance_to(customer.global_position)
 			if dist <= best_dist:
 				best = customer

@@ -30,7 +30,9 @@ CHARACTERS = {
     "knight": ("top_down_heroes_lite_v2.1", "knight", "walk", 32, (16, 29)),
     "rogue": ("top_down_heroes_lite_v2.1", "rogue", "walk", 32, (16, 29)),
     "monster": ("top_down_monsters_lite_v2", "skeleton", "move", 32, (16, 29)),
-    "king_slime": ("characters", "king_slime", "walk", 64, (32, 60)),
+    "slime": ("top_down_monsters_lite_v2", "slime", "move", 32, (16, 29)),
+    "sporeling": ("top_down_monsters_lite_v2", "sporeling", "move", 32, (16, 29)),
+    "king_slime": ("characters", "king_slime", "walk", 64, (32, 61)),
     "elemental": ("elemental_spirits_lite_v1", "gnome", "walk", 48, (24, 44)),
     "orc": ("orc_warband_lite_v1", "goblin_stabber", "walk", 48, (24, 44)),
 }
