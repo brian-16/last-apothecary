@@ -13,6 +13,7 @@ var _traveling := false
 
 
 func _ready() -> void:
+	print(Controls.describe())
 	for room: Room in $Rooms.get_children():
 		_rooms[room.room_id] = room
 		for door in room.get_doors():

@@ -2,8 +2,9 @@ class_name Worker
 extends CharacterBody2D
 ## A hired helper (design doc §10: all staff are workers, each hire has one
 ## rolled trait). Looks like the player (wizard sprite); a label over its
-## head names its assignment. The player cycles the assignment by walking
-## up to it and pressing "assign_worker" (R, see Hiring):
+## head gives its trait and assignment ("Fast Garden"). The player cycles
+## the assignment by walking up to it and pressing "assign_worker" (C, see
+## Hiring):
 ##  - Garden: tends the plots. Whenever it's free it takes the best job no
 ##    other worker has claimed:
 ##     1. a ripe (READY) crop: harvest it (the bed is left empty), carry
@@ -164,7 +165,7 @@ func _apply_trait() -> void:
 
 
 func _update_label() -> void:
-	_label.text = assignment_name
+	_label.text = ("%s %s" % [trait_name, assignment_name]).strip_edges()
 
 
 func _exit_tree() -> void:

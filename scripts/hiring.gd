@@ -6,7 +6,7 @@ extends Node
 ##    hiring.cost gold, and they become a Worker on the spot (wizard
 ##    sprite) with a weighted random trait from worker.traits. New workers
 ##    start on the Garden assignment and walk out to the garden.
-##  - "assign_worker" (R) next to a worker (within hiring.assign_range)
+##  - "assign_worker" (C) next to a worker (within hiring.assign_range)
 ##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
 ## Capped at hiring.max_workers (all workers counted). Wages (10g/day) are
 ## not simulated yet.

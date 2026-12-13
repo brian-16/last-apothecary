@@ -17,7 +17,8 @@ signal walked_out(customer: Customer, reason: String)
 
 enum State { WALK_TO_DOOR, WAIT_OUTSIDE, ENTER, AT_COUNTER, LEAVE }
 
-const HAPPY_COLOR := Color(0.35, 0.9, 0.4)
+## Tint after buying (walks out happy).
+const HAPPY_MODULATE := Color(0.6, 1.0, 0.6)
 
 const ARRIVE_DISTANCE := 1.0
 
@@ -34,9 +35,10 @@ var _patience := 0.0
 var _patience_left := 0.0
 var _bubble_fraction: float
 var _path: Array[Vector2] = []
+var _facing := "down"
 
 @onready var _bubble: Node2D = $Bubble
-@onready var _body: ColorRect = $Body
+@onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 
 
 func _ready() -> void:
@@ -67,6 +69,7 @@ func _physics_process(delta: float) -> void:
 		State.ENTER:
 			if _follow_path():
 				state = State.AT_COUNTER
+				_facing = "left"  # towards the bar
 				_patience = float(Config.get_value("customers.base_patience", 40.0)) \
 						* (0.5 + Rating.stars / 10.0)
 				_patience_left = _patience
@@ -81,6 +84,7 @@ func _physics_process(delta: float) -> void:
 		State.LEAVE:
 			if _follow_path():
 				queue_free()
+	_update_animation()
 
 
 func is_waiting_at_counter() -> bool:
@@ -89,7 +93,7 @@ func is_waiting_at_counter() -> bool:
 
 ## Called when a sale is made: turn happy (green) and walk out.
 func serve() -> void:
-	_body.color = HAPPY_COLOR
+	_sprite.modulate = HAPPY_MODULATE
 	served.emit(self)
 	_leave_from_counter()
 
@@ -129,6 +133,19 @@ func _leave() -> void:
 	state = State.LEAVE
 	print("Customer left (door closed)")
 	walked_out.emit(self, "door_closed")
+
+
+## Wizard sprite (like the player and workers): idle when standing, walk
+## otherwise, facing the dominant axis of movement.
+func _update_animation() -> void:
+	if velocity.is_zero_approx():
+		_sprite.play("idle_" + _facing)
+		return
+	if absf(velocity.x) >= absf(velocity.y):
+		_facing = "right" if velocity.x > 0.0 else "left"
+	else:
+		_facing = "down" if velocity.y > 0.0 else "up"
+	_sprite.play("walk_" + _facing)
 
 
 ## Walks the waypoint list in order; returns true once it is empty.
