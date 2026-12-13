@@ -113,6 +113,7 @@ func _ready() -> void:
 	_station_retry_time = Config.get_value("worker.station_retry_time", 1.0)
 	_herbs_per_trip = int(Config.get_value("worker.herbs_per_trip", 1))
 	CharacterLooks.apply(_sprite, look)
+	_label.position.y -= CharacterLooks.head_raise(look)
 	_find_rooms()
 	_apply_trait()
 	_update_label()

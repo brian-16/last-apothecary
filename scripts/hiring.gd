@@ -66,8 +66,9 @@ func hire_customer(customer: Customer) -> Worker:
 	worker.look = customer.look
 	room.add_child(worker)
 	worker.global_position = spot
-	print("Hired a %s for %d gold - trait: %s" % [
-		CharacterLooks.display_name(worker.look), _cost, _describe(t)])
+	var who := CharacterLooks.display_name(worker.look)
+	print("Hired %s %s for %d gold - trait: %s" % [
+		"an" if who[0].to_lower() in "aeiou" else "a", who, _cost, _describe(t)])
 	return worker
 
 

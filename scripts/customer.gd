@@ -51,6 +51,7 @@ func _ready() -> void:
 	_bubble_fraction = Config.get_value("customers.impatient_bubble_fraction", 0.3)
 	_bubble.visible = false
 	CharacterLooks.apply(_sprite, look)
+	_bubble.position.y -= CharacterLooks.head_raise(look)
 	_path = [spawner.door_front_position()]
 
 
