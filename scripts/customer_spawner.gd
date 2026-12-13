@@ -1,6 +1,7 @@
 class_name CustomerSpawner
 extends Node2D
-## Spawns walk-in customers at the top of the sidewalk. Interval follows
+## Spawns walk-in customers at the top of the sidewalk, each wearing a
+## random character look (Wizard, Knight, Rogue or Monster). Interval follows
 ## design doc §5: spawn_base_interval x (6 - stars) / 2 (8s base: 4s at
 ## 5 stars, 12s at 3 stars, 20s at 1 star). Applies walkout penalties:
 ## always for impatient customers; for a closed door only if it was closed
@@ -52,6 +53,7 @@ func current_interval() -> float:
 func spawn_customer() -> Customer:
 	var customer: Customer = customer_scene.instantiate()
 	customer.spawner = self
+	customer.look = CharacterLooks.random_look()
 	customer.walked_out.connect(_on_walked_out)
 	customers_parent.add_child(customer)
 	customer.global_position = global_position

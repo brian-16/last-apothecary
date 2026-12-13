@@ -23,6 +23,9 @@ const HAPPY_MODULATE := Color(0.6, 1.0, 0.6)
 const ARRIVE_DISTANCE := 1.0
 
 var spawner: CustomerSpawner
+## Which character sprite set this customer wears (CharacterLooks), set by
+## the spawner; kept when the customer is hired as a worker.
+var look: StringName = CharacterLooks.WIZARD
 var state: State = State.WALK_TO_DOOR
 ## Price multiplier for this customer's purchase (reduced if kept waiting).
 var price_multiplier := 1.0
@@ -47,6 +50,7 @@ func _ready() -> void:
 	_reopen_multiplier = Config.get_value("customers.reopen_price_multiplier", 0.8)
 	_bubble_fraction = Config.get_value("customers.impatient_bubble_fraction", 0.3)
 	_bubble.visible = false
+	CharacterLooks.apply(_sprite, look)
 	_path = [spawner.door_front_position()]
 
 
@@ -117,7 +121,7 @@ func _enter() -> void:
 	_bubble.visible = false
 	_path = [spawner.inside_position(), spawner.claim_counter_spot(self)]
 	state = State.ENTER
-	print("Customer entering")
+	print("Customer (%s) entering" % CharacterLooks.display_name(look))
 
 
 func _start_waiting() -> void:

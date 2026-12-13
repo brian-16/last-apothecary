@@ -1,7 +1,8 @@
 class_name Worker
 extends CharacterBody2D
 ## A hired helper (design doc §10: all staff are workers, each hire has one
-## rolled trait). Looks like the player (wizard sprite); a label over its
+## rolled trait). Wears a character look (CharacterLooks: a hired customer
+## keeps theirs; the starting worker is a wizard like the player); a label over its
 ## head gives its trait and assignment ("Fast Garden"). The player cycles
 ## the assignment by walking up to it and pressing "assign_worker" (C, see
 ## Hiring):
@@ -63,6 +64,8 @@ static var _serve_claims: Dictionary = {}
 ## Trait id from worker.traits ("" = no trait, e.g. the starting worker).
 @export var trait_id := ""
 @export var assignment: Assignment = Assignment.GARDEN
+## Character sprite set (CharacterLooks id).
+@export var look: StringName = CharacterLooks.WIZARD
 
 var state: State = State.IDLE
 var trait_name := ""
@@ -109,6 +112,7 @@ func _ready() -> void:
 	_serve_time = Config.get_value("worker.serve_time", 1.0)
 	_station_retry_time = Config.get_value("worker.station_retry_time", 1.0)
 	_herbs_per_trip = int(Config.get_value("worker.herbs_per_trip", 1))
+	CharacterLooks.apply(_sprite, look)
 	_find_rooms()
 	_apply_trait()
 	_update_label()

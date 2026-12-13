@@ -3,8 +3,9 @@ extends Node
 ## Hiring and staff management (design doc §10).
 ##  - "hire" (H) next to a customer waiting at the counter (within
 ##    hiring.hire_range) hires them: they leave the queue, the player pays
-##    hiring.cost gold, and they become a Worker on the spot (wizard
-##    sprite) with a weighted random trait from worker.traits. New workers
+##    hiring.cost gold, and they become a Worker on the spot, keeping their
+##    look (a Knight customer becomes a Knight worker), with a weighted
+##    random trait from worker.traits. New workers
 ##    start on the Garden assignment and walk out to the garden.
 ##  - "assign_worker" (C) next to a worker (within hiring.assign_range)
 ##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
@@ -62,9 +63,11 @@ func hire_customer(customer: Customer) -> Worker:
 	customer.leave_to_work()
 	var worker: Worker = worker_scene.instantiate()
 	worker.trait_id = t.get("id", "")
+	worker.look = customer.look
 	room.add_child(worker)
 	worker.global_position = spot
-	print("Hired a customer for %d gold - trait: %s" % [_cost, _describe(t)])
+	print("Hired a %s for %d gold - trait: %s" % [
+		CharacterLooks.display_name(worker.look), _cost, _describe(t)])
 	return worker
 
 
