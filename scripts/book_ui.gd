@@ -78,7 +78,8 @@ func _select(index: int) -> void:
 func _brew_selected() -> void:
 	if _station == null or _selected >= _station.recipes.size():
 		return
-	if _station.start_recipe(_station.recipes[_selected], _player):
+	var recipe: Dictionary = _station.recipes[_selected]
+	if _station.start_recipe(recipe, _station.book_occupant(_player)):
 		close()
 
 
@@ -128,5 +129,5 @@ static func _describe(items: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for item: String in items:
 		var n := int(items[item])
-		parts.append("%d %s%s" % [n, item.capitalize(), "s" if n != 1 else ""])
+		parts.append("%d %s%s" % [n, Inventory.display_name(item), "s" if n != 1 else ""])
 	return ", ".join(parts)

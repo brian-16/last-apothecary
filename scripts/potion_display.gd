@@ -30,6 +30,7 @@ var _player_inside: Player
 
 
 func _ready() -> void:
+	add_to_group("potion_display")
 	for i in slot_count:
 		_slots.append({"id": "", "count": 0})
 	_area.body_entered.connect(_on_body_entered)

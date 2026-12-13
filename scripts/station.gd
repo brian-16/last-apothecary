@@ -2,9 +2,16 @@ class_name Station
 extends Area2D
 ## A crafting station (Seed Forge, Cauldron). Its recipe book (design doc
 ## §7: all recipe knowledge lives in the stations) comes from
-## data/config.json "recipes.<config_key>": [{id, name, inputs, outputs,
+## data/recipes.json "recipes.<config_key>": [{id, name, inputs, outputs,
 ## job_time}]. Standing on the station, "open_book" (Tab) or "interact" (E)
 ## opens the book; recipes are started from there.
+##
+## A job is run by an occupant: the player, or the Worker assigned to the
+## station (a Brewer at the Cauldron, a Fuser at the Seed Forge). With an
+## assigned worker standing at the station, recipes started from the book
+## go to the worker, so the player can walk away while it runs; the worker
+## also starts recipes on its own (pick_auto_recipe) whenever the station
+## is idle.
 ##
 ## Cancellation Rule (design doc §2): the job needs its occupant for the full
 ## duration. If the occupant is off the station for longer than
@@ -17,7 +24,7 @@ signal job_cancelled
 
 ## Word used in messages: "Brew" (Cauldron) or "Fuse" (Seed Forge).
 @export var job_name := "Brew"
-## Key under "recipes" in data/config.json holding this station's recipes.
+## Key under "recipes" in data/recipes.json holding this station's recipes.
 @export var config_key := "cauldron"
 @export var book_title := "Cauldron Book"
 ## Sprite drawn for the station (Cauldron hearth, Seed Forge oven).
@@ -30,13 +37,17 @@ const FILL_COLOR := Color(0.3, 0.9, 0.35)
 const AWAY_COLOR := Color(0.95, 0.2, 0.2)
 
 var recipes: Array = []
+## The Worker posted here (set by the worker when it arrives), or null.
+var assigned_worker: Worker
 
 var _leave_grace: float
 var _recipe: Dictionary = {}
 var _job_time := 1.0
 
 var _player_inside: Player
-var _occupant: Player
+var _bodies_inside: Array[Node2D] = []
+## Player or Worker running the current job (both have occupied_station).
+var _occupant: Node2D
 var _elapsed := 0.0
 var _away_time := 0.0
 
@@ -58,6 +69,14 @@ func is_busy() -> bool:
 	return _occupant != null
 
 
+## Who runs a recipe the player starts from the book: the assigned worker
+## if it's standing here and free, else the player.
+func book_occupant(player: Player) -> Node2D:
+	if assigned_worker and assigned_worker in _bodies_inside and assigned_worker.occupied_station == null:
+		return assigned_worker
+	return player
+
+
 # _input (not _unhandled_input): Godot's GUI consumes Tab for focus
 # navigation before unhandled input runs.
 func _input(event: InputEvent) -> void:
@@ -71,13 +90,14 @@ func _input(event: InputEvent) -> void:
 
 
 ## Starts a recipe if the station and occupant are free and the inputs are
-## in stock (they are consumed now). Returns true if the job started.
-func start_recipe(recipe: Dictionary, occupant: Player) -> bool:
-	if is_busy() or occupant.occupied_station != null:
+## in stock (they are consumed now). occupant is a Player or Worker.
+## Returns true if the job started.
+func start_recipe(recipe: Dictionary, occupant: Node2D) -> bool:
+	if is_busy() or occupant.get("occupied_station") != null:
 		return false
 	var inputs: Dictionary = recipe.get("inputs", {})
 	if not Inventory.remove_all(inputs):
-		print("Not enough %ss" % Inventory.first_missing(inputs))
+		print("Not enough %s" % Inventory.display_name(Inventory.first_missing(inputs)))
 		return false
 	_recipe = recipe
 	_job_time = float(recipe.get("job_time", 5.0))
@@ -85,12 +105,31 @@ func start_recipe(recipe: Dictionary, occupant: Player) -> bool:
 	return true
 
 
+## The recipe a worker should start on its own: of the recipes whose
+## ingredients are in stock, the one whose product is scarcest (Inventory
+## plus the Display Shelf), earliest in the book on ties. {} if none.
+func pick_auto_recipe() -> Dictionary:
+	var display := get_tree().get_first_node_in_group("potion_display") as PotionDisplay
+	var best: Dictionary = {}
+	var best_stock := 0
+	for recipe: Dictionary in recipes:
+		if not Inventory.has_all(recipe.get("inputs", {})):
+			continue
+		var stock := 0
+		for item: String in recipe.get("outputs", {}):
+			stock += Inventory.count(item) + (display.count_of(item) if display else 0)
+		if best.is_empty() or stock < best_stock:
+			best = recipe
+			best_stock = stock
+	return best
+
+
 func _process(delta: float) -> void:
 	if not is_busy():
 		return
 
 	_elapsed += delta
-	if _occupant == _player_inside:
+	if _occupant in _bodies_inside:
 		_away_time = 0.0
 	else:
 		_away_time += delta
@@ -104,15 +143,16 @@ func _process(delta: float) -> void:
 		_update_bar()
 
 
-func _start(occupant: Player) -> void:
+func _start(occupant: Node2D) -> void:
 	_occupant = occupant
-	_occupant.occupied_station = self
+	_occupant.set("occupied_station", self)
 	_elapsed = 0.0
 	_away_time = 0.0
 	_body.modulate = BUSY_MODULATE
 	_bar.visible = true
 	_update_bar()
-	print("%s Started: %s" % [job_name, _recipe.get("name", "?")])
+	print("%s Started: %s%s" % [job_name, _recipe.get("name", "?"),
+		" (by the %s)" % occupant.get("assignment_name") if occupant is Worker else ""])
 	job_started.emit()
 
 
@@ -134,8 +174,8 @@ func _cancel() -> void:
 
 
 func _release() -> void:
-	if _occupant and _occupant.occupied_station == self:
-		_occupant.occupied_station = null
+	if _occupant and _occupant.get("occupied_station") == self:
+		_occupant.set("occupied_station", null)
 	_occupant = null
 	_elapsed = 0.0
 	_away_time = 0.0
@@ -153,10 +193,13 @@ func _update_bar() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
+	if body is Player or body is Worker:
+		_bodies_inside.append(body)
 	if body is Player:
 		_player_inside = body
 
 
 func _on_body_exited(body: Node2D) -> void:
+	_bodies_inside.erase(body)
 	if body == _player_inside:
 		_player_inside = null

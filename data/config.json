@@ -40,7 +40,9 @@
 					0.6
 				]
 			}
-		]
+		],
+		"serve_time": 1.0,
+		"station_retry_time": 1.0
 	},
 	"stations": {
 		"leave_grace": 0.5
@@ -62,75 +64,14 @@
 	},
 	"inventory": {
 		"starting": {
-			"gold": 0,
-			"seed": 0
+			"gold": 0
 		}
 	},
-	"herbs": [
-		{
-			"id": "Mint",
-			"name": "Mint",
-			"crop": "res://assets/art/crop_ready_1.png"
-		},
-		{
-			"id": "Root",
-			"name": "Root",
-			"crop": "res://assets/art/crop_ready_3.png"
-		},
-		{
-			"id": "Bloom",
-			"name": "Bloom",
-			"crop": "res://assets/art/crop_ready_4.png"
-		}
-	],
-	"potions": [
-		{
-			"id": "red_potion",
-			"name": "Red Potion",
-			"icon": "res://assets/potions/potion_red.png"
-		},
-		{
-			"id": "green_potion",
-			"name": "Green Potion",
-			"icon": "res://assets/potions/potion_green.png"
-		},
-		{
-			"id": "blue_potion",
-			"name": "Blue Potion",
-			"icon": "res://assets/potions/potion_blue.png"
-		}
-	],
 	"hiring": {
 		"cost": 50,
-		"max_workers": 6
-	},
-	"recipes": {
-		"cauldron": [
-			{
-				"id": "healing_draught",
-				"name": "Healing Draught",
-				"inputs": {
-					"herb": 1
-				},
-				"outputs": {
-					"potion": 1
-				},
-				"job_time": 5.0
-			}
-		],
-		"seed_forge": [
-			{
-				"id": "herb_seed",
-				"name": "Herb Seed",
-				"inputs": {
-					"herb": 1
-				},
-				"outputs": {
-					"seed": 1
-				},
-				"job_time": 5.0
-			}
-		]
+		"max_workers": 6,
+		"hire_range": 44.0,
+		"assign_range": 28.0
 	},
 	"rating": {
 		"starting_stars": 3.0,

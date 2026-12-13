@@ -94,6 +94,14 @@ func serve() -> void:
 	_leave_from_counter()
 
 
+## Hired by the player (Hiring): leave the queue and disappear; a Worker
+## takes this customer's place.
+func leave_to_work() -> void:
+	spawner.release_counter_spot(self)
+	state = State.LEAVE
+	queue_free()
+
+
 func _leave_from_counter() -> void:
 	_bubble.visible = false
 	spawner.release_counter_spot(self)

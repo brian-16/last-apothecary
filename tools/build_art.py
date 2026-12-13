@@ -214,12 +214,14 @@ def build_plots() -> None:
         save(f"crop_ready_{i}", shrink(crop("Farm/tile-B-01.png", (cx, cy, cx + 48, cy + 48)), (16, 16)))
 
 
-# Potion icons from the "Tier 1 - Simple" sheet (row 1: red, blue, green).
+# Potion icons from the "Tier 1 - Simple" sheet (row 1: red, blue, green;
+# row 2: orange).
 POTION_SHEET = ROOT / "assets/potions/Gemini_Generated_Image_ewvo4yewvo4yewvo.png"
 POTION_ICONS = {
     "potion_red": (163, 397, 517, 836),
     "potion_blue": (716, 397, 984, 836),
     "potion_green": (1183, 397, 1537, 836),
+    "potion_orange": (163, 950, 517, 1388),  # row 2
 }
 POTION_ICON_HEIGHT = 12
 

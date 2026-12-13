@@ -1,0 +1,114 @@
+{
+	"herbs": [
+		{
+			"id": "Mint",
+			"name": "Mint",
+			"crop": "res://assets/art/crop_ready_1.png"
+		},
+		{
+			"id": "Root",
+			"name": "Root",
+			"crop": "res://assets/art/crop_ready_3.png"
+		},
+		{
+			"id": "Bloom",
+			"name": "Bloom",
+			"crop": "res://assets/art/crop_ready_4.png"
+		}
+	],
+	"seeds": [
+		{
+			"id": "mint_seed",
+			"name": "Mint Seed",
+			"herb": "Mint"
+		},
+		{
+			"id": "bloom_seed",
+			"name": "Bloom Seed",
+			"herb": "Bloom"
+		}
+	],
+	"potions": [
+		{
+			"id": "healing_draught",
+			"name": "Healing Draught",
+			"price": 14,
+			"icon": "res://assets/potions/potion_red.png"
+		},
+		{
+			"id": "strength_tonic",
+			"name": "Strength Tonic",
+			"price": 18,
+			"icon": "res://assets/potions/potion_orange.png"
+		},
+		{
+			"id": "basic_sludge",
+			"name": "Basic Sludge",
+			"price": 6,
+			"icon": "res://assets/potions/potion_green.png"
+		}
+	],
+	"recipes": {
+		"cauldron": [
+			{
+				"id": "healing_draught",
+				"name": "Healing Draught",
+				"inputs": {
+					"Mint": 1,
+					"Bloom": 1
+				},
+				"outputs": {
+					"healing_draught": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "strength_tonic",
+				"name": "Strength Tonic",
+				"inputs": {
+					"Root": 2
+				},
+				"outputs": {
+					"strength_tonic": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "basic_sludge",
+				"name": "Basic Sludge",
+				"inputs": {
+					"Mint": 1
+				},
+				"outputs": {
+					"basic_sludge": 1
+				},
+				"job_time": 5.0
+			}
+		],
+		"seed_forge": [
+			{
+				"id": "mint_seed",
+				"name": "Mint Seed",
+				"inputs": {
+					"Mint": 1,
+					"Root": 1
+				},
+				"outputs": {
+					"mint_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "bloom_seed",
+				"name": "Bloom Seed",
+				"inputs": {
+					"Bloom": 2
+				},
+				"outputs": {
+					"bloom_seed": 1
+				},
+				"job_time": 5.0
+			}
+		]
+	}
+}

@@ -2,9 +2,10 @@ extends Node
 ## Shop-wide item counts. Starting counts come from data/config.json
 ## "inventory.starting".
 ##
-## Herbs and potions are categories with several concrete types
-## (data/config.json "herbs" and "potions": [{id, name, ...}]), each type
-## counted as its own item, e.g. {"Mint": 2, "Root": 1, "red_potion": 1}.
+## Herbs, seeds and potions are categories with several concrete types
+## (data/recipes.json "herbs", "seeds", "potions": [{id, name, ...}]),
+## each type counted as its own item, e.g.
+## {"Mint": 2, "Root": 1, "healing_draught": 1}.
 ## The category name stands for "any type" wherever an item is named:
 ##  - count("herb") is the total of all herb types;
 ##  - remove_all({"herb": 1}) takes one herb of whichever type is most
@@ -15,11 +16,13 @@ signal changed(item: String, count: int)
 
 const HERB := "herb"
 const POTION := "potion"
+const SEED := "seed"
 
 ## Category name -> [{id, name, ...}] from config, in display order.
 var categories: Dictionary = {}
 var herb_types: Array[Dictionary] = []
 var potion_types: Array[Dictionary] = []
+var seed_types: Array[Dictionary] = []
 
 var _items: Dictionary = {}  # concrete item id -> count
 
@@ -27,7 +30,8 @@ var _items: Dictionary = {}  # concrete item id -> count
 func _ready() -> void:
 	herb_types = _load_types("herbs")
 	potion_types = _load_types("potions")
-	categories = {HERB: herb_types, POTION: potion_types}
+	seed_types = _load_types("seeds")
+	categories = {HERB: herb_types, POTION: potion_types, SEED: seed_types}
 	var starting: Variant = Config.get_value("inventory.starting", {})
 	if starting is Dictionary:
 		for item: String in starting:

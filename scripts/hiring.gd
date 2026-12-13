@@ -1,29 +1,53 @@
 class_name Hiring
 extends Node
-## Hiring (design doc §10): press "hire" (H) to spend hiring.cost gold and
-## roll a weighted trait from worker.traits; the new worker appears in the
-## garden by the basket. Capped at hiring.max_workers (all workers counted).
-## Wages (10g/day) are not simulated yet.
+## Hiring and staff management (design doc §10).
+##  - "hire" (H) next to a customer waiting at the counter (within
+##    hiring.hire_range) hires them: they leave the queue, the player pays
+##    hiring.cost gold, and they become a Worker on the spot (wizard
+##    sprite) with a weighted random trait from worker.traits. New workers
+##    start on the Garden assignment and walk out to the garden.
+##  - "assign_worker" (R) next to a worker (within hiring.assign_range)
+##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
+## Capped at hiring.max_workers (all workers counted). Wages (10g/day) are
+## not simulated yet.
 
 @export var worker_scene: PackedScene
 @export var garden: Room
 
 var _cost: int
 var _max_workers: int
+var _hire_range: float
+var _assign_range: float
 
 
 func _ready() -> void:
 	_cost = int(Config.get_value("hiring.cost", 50))
 	_max_workers = int(Config.get_value("hiring.max_workers", 6))
+	_hire_range = Config.get_value("hiring.hire_range", 44.0)
+	_assign_range = Config.get_value("hiring.assign_range", 28.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if player == null or not player.input_enabled:
+		return
 	if event.is_action_pressed("hire"):
-		hire()
 		get_viewport().set_input_as_handled()
+		var customer := _nearest_waiting_customer(player.global_position)
+		if customer == null:
+			print("Nobody to hire - stand by a customer waiting at the counter")
+		else:
+			hire_customer(customer)
+	elif event.is_action_pressed("assign_worker"):
+		var worker := _nearest_worker(player.global_position)
+		if worker:
+			get_viewport().set_input_as_handled()
+			worker.cycle_assignment()
 
 
-func hire() -> Worker:
+## Turns a waiting customer into a Worker (Garden assignment) where they
+## stand. Returns the worker, or null if hiring isn't possible.
+func hire_customer(customer: Customer) -> Worker:
 	if get_tree().get_nodes_in_group("workers").size() >= _max_workers:
 		print("Can't hire: already at %d workers" % _max_workers)
 		return null
@@ -31,14 +55,41 @@ func hire() -> Worker:
 		print("Can't hire: need %d gold" % _cost)
 		return null
 	var t := _roll_trait()
+	var room := customer.get_parent()
+	while room and not room is Room:
+		room = room.get_parent()
+	var spot := customer.global_position
+	customer.leave_to_work()
 	var worker: Worker = worker_scene.instantiate()
 	worker.trait_id = t.get("id", "")
-	worker.plots = garden.get_node("Plots")
-	worker.basket = garden.get_node("Basket")
-	garden.add_child(worker)
-	worker.global_position = worker.basket.global_position + worker.basket.size * 0.5
-	print("Hired a worker - trait: %s" % _describe(t))
+	room.add_child(worker)
+	worker.global_position = spot
+	print("Hired a customer for %d gold - trait: %s" % [_cost, _describe(t)])
 	return worker
+
+
+func _nearest_waiting_customer(from: Vector2) -> Customer:
+	var best: Customer = null
+	var best_dist := _hire_range
+	for node in get_tree().get_nodes_in_group("counter_service"):
+		for customer in (node as CounterService).waiting_customers():
+			var dist := from.distance_to(customer.global_position)
+			if dist <= best_dist:
+				best = customer
+				best_dist = dist
+	return best
+
+
+func _nearest_worker(from: Vector2) -> Worker:
+	var best: Worker = null
+	var best_dist := _assign_range
+	for node in get_tree().get_nodes_in_group("workers"):
+		var worker := node as Worker
+		var dist := from.distance_to(worker.global_position)
+		if dist <= best_dist:
+			best = worker
+			best_dist = dist
+	return best
 
 
 func _roll_trait() -> Dictionary:

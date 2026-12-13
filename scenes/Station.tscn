@@ -7,7 +7,7 @@ size = Vector2(32, 32)
 
 [node name="Station" type="Area2D"]
 collision_layer = 0
-collision_mask = 2
+collision_mask = 6
 script = ExtResource("1_station")
 
 [node name="Body" type="Sprite2D" parent="."]
