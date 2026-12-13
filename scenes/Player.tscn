@@ -4,7 +4,7 @@
 [ext_resource type="SpriteFrames" path="res://assets/characters/wizard_frames.tres" id="2_frames"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(14, 14)
+size = Vector2(12, 8)
 
 [node name="Player" type="CharacterBody2D"]
 collision_layer = 2
@@ -22,9 +22,11 @@ mouse_filter = 2
 color = Color(0.2, 0.4, 0.95, 1)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+position = Vector2(0, -4)
 shape = SubResource("RectangleShape2D_body")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -8)
 sprite_frames = ExtResource("2_frames")
 animation = &"idle_down"
 autoplay = "idle_down"

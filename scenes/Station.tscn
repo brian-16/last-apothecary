@@ -11,12 +11,14 @@ collision_mask = 2
 script = ExtResource("1_station")
 
 [node name="Body" type="Sprite2D" parent="."]
+z_index = -1
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 shape = SubResource("RectangleShape2D_station")
 
 [node name="Bar" type="Node2D" parent="."]
 visible = false
+z_index = 1
 
 [node name="Background" type="ColorRect" parent="Bar"]
 offset_left = -16.0

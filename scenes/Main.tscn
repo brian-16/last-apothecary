@@ -13,9 +13,11 @@
 [ext_resource type="Script" path="res://scripts/rating_label.gd" id="11_rating_label"]
 
 [node name="Main" type="Node2D"]
+y_sort_enabled = true
 script = ExtResource("1_main")
 
 [node name="Rooms" type="Node2D" parent="."]
+y_sort_enabled = true
 
 [node name="Store" parent="Rooms" instance=ExtResource("2_store")]
 

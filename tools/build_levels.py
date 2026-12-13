@@ -1,0 +1,341 @@
+"""Generates scenes/Store.tscn and scenes/Garden.tscn: tile ground, decorated
+props and the gameplay nodes (doors, stations, spawns, spawner...).
+
+Layout conventions:
+- Rooms are 30x17 cells of 16 px (480x272; the screen shows 270).
+- Room roots, Decor and Counter are Y-sorted; every prop's origin is the
+  bottom of its floor footprint (see scripts/prop.gd).
+- Flat things draw under everything via z_index: tiles -2, rugs/plots/
+  station bases/door -1.
+
+Run after tools/build_art.py:  python tools/build_levels.py
+"""
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_art as art  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+COLS, ROWS = 30, 17
+DOOR_ROWS = (7, 8, 9)  # y 112..160: the gap in the side walls
+
+
+class Scene:
+    def __init__(self) -> None:
+        self.ext: dict[tuple[str, str], str] = {}
+        self.nodes: list[str] = []
+
+    def res(self, kind: str, path: str) -> str:
+        key = (kind, path)
+        if key not in self.ext:
+            self.ext[key] = f"{len(self.ext) + 1}_{Path(path).stem}"
+        return f'ExtResource("{self.ext[key]}")'
+
+    def tex(self, name: str) -> str:
+        return self.res("Texture2D", f"res://assets/art/{name}.png")
+
+    def node(self, header: str, *props: str) -> None:
+        self.nodes.append("\n".join((header,) + props))
+
+    def prop(self, parent: str, name: str, tex: str, x: float, y: float,
+             footprint: tuple[float, float] | None = None, lift: float = 0.0) -> None:
+        props = [f"position = Vector2({x:g}, {y:g})", f"texture = {self.tex(tex)}"]
+        if footprint:
+            props.append(f"footprint = Vector2({footprint[0]:g}, {footprint[1]:g})")
+        else:
+            props += ["collision_layer = 0", "solid = false"]
+        if lift:
+            props.append(f"lift = {lift:g}")
+        scene = self.res("PackedScene", "res://scenes/Prop.tscn")
+        self.node(f'[node name="{name}" parent="{parent}" instance={scene}]', *props)
+
+    def text(self, subresources: str = "") -> str:
+        out = ["[gd_scene format=3]", ""]
+        for (kind, path), rid in self.ext.items():
+            out.append(f'[ext_resource type="{kind}" path="{path}" id="{rid}"]')
+        out.append("")
+        if subresources:
+            out += [subresources.strip(), ""]
+        out.append("\n\n".join(self.nodes))
+        return "\n".join(out) + "\n"
+
+
+def tile_data(cells: dict[tuple[int, int], int]) -> str:
+    b = bytearray(struct.pack("<H", 0))
+    for (x, y), t in sorted(cells.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        b += struct.pack("<hhHHHH", x, y, 0, t, 0, 0)
+    return "PackedByteArray(" + ", ".join(map(str, b)) + ")"
+
+
+def write_tileset(name: str, count: int, solid: set[int]) -> None:
+    lines = ['[gd_resource type="TileSet" format=3]', "",
+             f'[ext_resource type="Texture2D" path="res://assets/art/{name}_tiles.png" id="1_atlas"]', "",
+             f'[sub_resource type="TileSetAtlasSource" id="TileSetAtlasSource_{name}"]',
+             'texture = ExtResource("1_atlas")', "texture_region_size = Vector2i(16, 16)"]
+    for i in range(count):
+        lines.append(f"{i}:0/0 = 0")
+        if i in solid:
+            lines.append(f"{i}:0/0/physics_layer_0/polygon_0/points = "
+                         "PackedVector2Array(-8, -8, 8, -8, 8, 8, -8, 8)")
+    lines += ["", "[resource]", "tile_size = Vector2i(16, 16)",
+              "physics_layer_0/collision_layer = 1", "physics_layer_0/collision_mask = 0",
+              f'sources/0 = SubResource("TileSetAtlasSource_{name}")', ""]
+    (ROOT / "assets" / "art" / f"{name}_tileset.tres").write_text("\n".join(lines), newline="\n")
+
+
+DOOR_SHAPE = '[sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]\nsize = Vector2(16, 48)'
+
+
+# --- Store ---------------------------------------------------------------------
+
+def store_cells() -> dict:
+    c = {}
+    for y in range(ROWS):
+        for x in range(COLS):
+            if x >= 27:
+                t = art.STORE_COBBLE
+            elif y == 0 or y == ROWS - 1 or x in (0, 26):
+                t = art.STORE_THRESHOLD if (x in (0, 26) and y in DOOR_ROWS) else art.STORE_WALL_TOP
+            elif y == 1:
+                t = art.STORE_WALL_FACE
+            else:
+                t = art.STORE_FLOOR
+            c[(x, y)] = t
+    return c
+
+
+def build_store() -> None:
+    s = Scene()
+    room = s.res("Script", "res://scripts/room.gd")
+    s.node('[node name="Store" type="Node2D"]', "y_sort_enabled = true", f"script = {room}",
+           'room_id = &"store"')
+    s.node('[node name="Tiles" type="TileMapLayer" parent="."]', "z_index = -2",
+           f"tile_map_data = {tile_data(store_cells())}",
+           f'tile_set = {s.res("TileSet", "res://assets/art/store_tileset.tres")}')
+
+    # Rug under the customer queue (counter spots at x=268, y 48..216).
+    s.node('[node name="Rug" type="Sprite2D" parent="."]', "z_index = -1",
+           "position = Vector2(254, 36)", f'texture = {s.tex("rug")}', "centered = false")
+    s.node('[node name="CashierSpot" type="ColorRect" parent="."]', "z_index = -1",
+           "offset_left = 224.0", "offset_top = 64.0", "offset_right = 240.0", "offset_bottom = 80.0",
+           "mouse_filter = 2", "color = Color(0.9, 0.75, 0.2, 0.6)")
+
+    # Counter: a column of bar-top segments (Y-sorted individually) raised
+    # COUNTER_HEIGHT above their footprint, with the front panel on the last
+    # segment of each half. Footprints x 240..256, y 32..112 and 160..256.
+    s.node('[node name="Counter" type="StaticBody2D" parent="."]', "y_sort_enabled = true")
+    s.node('[node name="UpperShape" type="CollisionShape2D" parent="Counter"]',
+           "position = Vector2(248, 72)", 'shape = SubResource("RectangleShape2D_counter_upper")')
+    s.node('[node name="LowerShape" type="CollisionShape2D" parent="Counter"]',
+           "position = Vector2(248, 208)", 'shape = SubResource("RectangleShape2D_counter_lower")')
+    h = art.COUNTER_HEIGHT
+    for half, (top, bottom) in (("Upper", (32, 112)), ("Lower", (160, 256))):
+        bottoms = list(range(top + 16, bottom + 1, 16))
+        for i, b in enumerate(bottoms):
+            tex = "counter_end" if b == bottom else "counter_mid"
+            s.node(f'[node name="{half}{i + 1}" type="Sprite2D" parent="Counter"]',
+                   f"position = Vector2(240, {b})", f"texture = {s.tex(tex)}", "centered = false",
+                   f"offset = Vector2(0, {-(16 + h)})")
+    counter_shapes = (
+        '[sub_resource type="RectangleShape2D" id="RectangleShape2D_counter_upper"]\nsize = Vector2(16, 80)\n\n'
+        '[sub_resource type="RectangleShape2D" id="RectangleShape2D_counter_lower"]\nsize = Vector2(16, 96)')
+
+    s.node('[node name="Decor" type="Node2D" parent="."]', "y_sort_enabled = true")
+    d = "Decor"
+    # On the counter top (drawn just after their segment).
+    for name, tex, b in (("Mug1", "mug", 64), ("Candle1", "candle", 96),
+                         ("Mug2", "mug", 192), ("Candle2", "candle", 240)):
+        s.prop(d, name, tex, 248, b + 0.5, lift=h + 4.5)
+    # Back wall (face is y 16..32): windows, lanterns, a notice board.
+    for i, (tex, x) in enumerate((("window", 72), ("lantern", 144), ("window", 168),
+                                  ("board", 288), ("window", 328), ("lantern", 360),
+                                  ("window", 392)), start=1):
+        s.prop(d, f"Wall{i}", tex, x, 32)
+    # Side walls: sconces on the left, windows beside the outside door.
+    s.prop(d, "SconceLeft1", "sconce", 8, 72)
+    s.prop(d, "SconceLeft2", "sconce", 8, 216)
+    s.prop(d, "WindowRight1", "window", 424, 96)
+    s.prop(d, "WindowRight2", "window", 424, 192)
+    # Staff side furniture.
+    s.prop(d, "Crates", "crates", 38, 50, (30, 12))
+    s.prop(d, "Cabinet", "cabinet", 112, 40, (30, 8))
+    s.prop(d, "BottleShelf", "shelf", 224, 40, (30, 8))  # behind the cashier spot
+    s.prop(d, "Barrels", "barrels", 36, 256, (30, 12))
+    s.prop(d, "Armor", "armor", 64, 256, (10, 6))
+    s.prop(d, "PlantDoorTop", "plant", 24, 106, (10, 6))
+    s.prop(d, "PlantDoorBottom", "plant_tall", 24, 178, (10, 6))
+    # Customer side corners.
+    s.prop(d, "PlantTopRight", "plant", 402, 48, (10, 6))
+    s.prop(d, "BarrelTopRight", "barrel", 384, 48, (12, 8))
+    s.prop(d, "CrateBottomRight", "crate", 366, 256, (14, 8))
+    s.prop(d, "BarrelBottomRight", "barrel", 384, 256, (12, 8))
+    s.prop(d, "PlantBottomRight", "plant_tall", 402, 256, (10, 6))
+
+    station = s.res("PackedScene", "res://scenes/Station.tscn")
+    s.node(f'[node name="SeedForge" parent="." instance={station}]', "position = Vector2(192, 56)",
+           'job_name = "Fuse"', 'config_key = "seed_forge"', 'book_title = "Seed Forge Book"',
+           f'texture = {s.tex("seed_forge")}')
+    s.node(f'[node name="Cauldron" parent="." instance={station}]', "position = Vector2(192, 206)",
+           'job_name = "Brew"', 'config_key = "cauldron"', 'book_title = "Cauldron Book"',
+           f'texture = {s.tex("cauldron")}')
+
+    solid = s.res("Script", "res://scripts/solid_rects.gd")
+    s.node('[node name="ScreenBounds" type="StaticBody2D" parent="."]', f"script = {solid}")
+    for name, l, t, r, b in (("Left", -16, 0, 0, 270), ("Right", 480, 0, 496, 270),
+                             ("SidewalkTop", 432, -16, 480, 0), ("SidewalkBottom", 432, 270, 480, 286)):
+        s.node(f'[node name="{name}" type="ColorRect" parent="ScreenBounds"]', "visible = false",
+               f"offset_left = {l}.0", f"offset_top = {t}.0", f"offset_right = {r}.0",
+               f"offset_bottom = {b}.0", "mouse_filter = 2")
+
+    door = s.res("Script", "res://scripts/door.gd")
+    s.node('[node name="DoorToGarden" type="Area2D" parent="."]', "collision_layer = 0",
+           "collision_mask = 2", "position = Vector2(8, 136)", f"script = {door}",
+           'target_room = &"garden"')
+    s.node('[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToGarden"]',
+           'shape = SubResource("RectangleShape2D_door")')
+    s.node('[node name="DoorToOutside" type="TextureRect" parent="."]', "z_index = -1",
+           "offset_left = 416.0", "offset_top = 112.0", "offset_right = 432.0", "offset_bottom = 160.0",
+           "mouse_filter = 2", f'texture = {s.tex("door")}',
+           f'script = {s.res("Script", "res://scripts/outside_door.gd")}')
+
+    s.node('[node name="Spawns" type="Node2D" parent="."]')
+    s.node('[node name="garden" type="Marker2D" parent="Spawns"]', "position = Vector2(36, 135)")
+    s.node('[node name="CounterSpots" type="Node2D" parent="."]')
+    for i, y in enumerate((72, 48, 96, 168, 192, 216), start=1):
+        s.node(f'[node name="Spot{i}" type="Marker2D" parent="CounterSpots"]', f"position = Vector2(268, {y})")
+    s.node('[node name="Customers" type="Node2D" parent="."]', "y_sort_enabled = true")
+    s.node('[node name="CustomerSpawner" type="Node2D" parent="." '
+           'node_paths=PackedStringArray("door", "counter_spots", "customers_parent")]',
+           "position = Vector2(456, -16)",
+           f'script = {s.res("Script", "res://scripts/customer_spawner.gd")}',
+           f'customer_scene = {s.res("PackedScene", "res://scenes/Customer.tscn")}',
+           'door = NodePath("../DoorToOutside")', 'counter_spots = NodePath("../CounterSpots")',
+           'customers_parent = NodePath("../Customers")')
+    for name, y in (("DoorFront", 151), ("Inside", 151), ("Exit", 302)):
+        x = -56 if name == "Inside" else 0
+        s.node(f'[node name="{name}" type="Marker2D" parent="CustomerSpawner"]', f"position = Vector2({x}, {y})")
+    s.node('[node name="CounterService" type="Node" parent="." node_paths=PackedStringArray("customers_parent")]',
+           f'script = {s.res("Script", "res://scripts/counter_service.gd")}',
+           'customers_parent = NodePath("../Customers")')
+
+    (ROOT / "scenes" / "Store.tscn").write_text(s.text(DOOR_SHAPE + "\n\n" + counter_shapes), newline="\n")
+
+
+# --- Garden --------------------------------------------------------------------
+
+def garden_dirt() -> set:
+    dirt = set()
+    # A bed of dirt around each plot (plots: x 96/192/288 + 48, y 56..104
+    # and 166..214), with grass between the beds.
+    for x0 in (5, 11, 17):
+        for rows in (range(3, 7), range(10, 14)):
+            dirt |= {(x, y) for x in range(x0, x0 + 5) for y in rows}
+    dirt |= {(x, y) for x in range(4, 30) for y in DOOR_ROWS}       # main path to the store door
+    dirt |= {(x, y) for x in range(25, 29) for y in range(4, 10)}   # patch by the basket
+    return dirt
+
+
+def garden_cells() -> dict:
+    dirt = garden_dirt()
+
+    def grassy(x, y):
+        return not (0 <= x < COLS and 0 <= y < ROWS) or (x, y) not in dirt
+
+    c = {}
+    for y in range(ROWS):
+        for x in range(COLS):
+            if (x, y) in dirt:
+                c[(x, y)] = art.GARDEN_DIRT
+            elif x in (0, COLS - 1) or y in (0, ROWS - 1):
+                c[(x, y)] = art.GARDEN_HEDGE
+            else:
+                c[(x, y)] = art.grass_index(
+                    grassy(x, y - 1), grassy(x + 1, y), grassy(x, y + 1), grassy(x - 1, y),
+                    grassy(x + 1, y - 1), grassy(x + 1, y + 1), grassy(x - 1, y + 1), grassy(x - 1, y - 1))
+    return c
+
+
+def build_garden() -> None:
+    s = Scene()
+    s.node('[node name="Garden" type="Node2D"]', "y_sort_enabled = true",
+           f'script = {s.res("Script", "res://scripts/room.gd")}', 'room_id = &"garden"')
+    s.node('[node name="Tiles" type="TileMapLayer" parent="."]', "z_index = -2",
+           f"tile_map_data = {tile_data(garden_cells())}",
+           f'tile_set = {s.res("TileSet", "res://assets/art/garden_tileset.tres")}')
+
+    s.node('[node name="Plots" type="Node2D" parent="."]', "z_index = -1")
+    plots = [(96, 56), (192, 56), (288, 56), (96, 166), (192, 166), (288, 166)]
+    for i, (x, y) in enumerate(plots, start=1):
+        s.node(f'[node name="Plot{i}" type="TextureRect" parent="Plots"]',
+               f"offset_left = {x}.0", f"offset_top = {y}.0", f"offset_right = {x + 48}.0",
+               f"offset_bottom = {y + 48}.0", "mouse_filter = 2", f'texture = {s.tex(f"plot_{i}")}')
+    s.node('[node name="Basket" type="TextureRect" parent="."]', "offset_left = 420.0",
+           "offset_top = 84.0", "offset_right = 444.0", "offset_bottom = 108.0", "mouse_filter = 2",
+           f'texture = {s.tex("basket")}')
+
+    s.node('[node name="Decor" type="Node2D" parent="."]', "y_sort_enabled = true")
+    d = "Decor"
+    kinds = ["tree", "tree_pine", "tree_apple", "tree", "tree_orange", "tree_pine", "tree"]
+    n = 0
+
+    def tree(x, y):
+        nonlocal n
+        n += 1
+        # Border trees stand on the hedge tiles, which do the colliding.
+        s.prop(d, f"Tree{n}", kinds[n % len(kinds)], x, y)
+
+    for i in range(22):
+        tree(10 + 22 * i, 18)            # top treeline (canopies run off-screen)
+    for i in range(23):
+        tree(4 + 21 * i, 272)            # bottom: canopies overhang the grass
+    for y in range(44, 257, 24):
+        tree(6, y)                       # left
+    for y in (44, 68, 92, 196, 220, 244):
+        tree(474, y)                     # right, clear of the door path
+
+    s.prop(d, "Well", "well", 40, 60, (14, 8))
+    for i, (x, y) in enumerate(((22, 70), (58, 64), (24, 86)), start=1):
+        s.prop(d, f"Lavender{i}", "lavender", x, y)
+    for i, x in enumerate((392, 410, 428), start=1):
+        s.prop(d, f"Beehive{i}", "beehive", x, 44, (12, 6))
+    s.prop(d, "Hay", "hay", 456, 110, (14, 8))
+    s.prop(d, "Lamp", "lamp", 448, 178, (6, 4))
+    s.prop(d, "Scarecrow", "scarecrow", 264, 100)
+    flowers = ["flower_pink", "flower_yellow", "flower_red", "tulips", "flower_purple", "flower_bush"]
+    spots = [(28, 112), (54, 130), (30, 154), (60, 182), (28, 206), (62, 230),
+             (100, 252), (168, 254), (232, 250), (304, 254), (360, 250),
+             (380, 196), (412, 222), (378, 236), (436, 238), (372, 74), (366, 100)]
+    for i, (x, y) in enumerate(spots, start=1):
+        s.prop(d, f"Flower{i}", flowers[i % len(flowers)], x, y)
+    s.prop(d, "BushPath1", "bush", 360, 184)
+    s.prop(d, "BushPath2", "bush", 448, 238)
+
+    solid = s.res("Script", "res://scripts/solid_rects.gd")
+    s.node('[node name="ScreenBounds" type="StaticBody2D" parent="."]', f"script = {solid}")
+    s.node('[node name="Right" type="ColorRect" parent="ScreenBounds"]', "visible = false",
+           "offset_left = 480.0", "offset_right = 496.0", "offset_bottom = 270.0", "mouse_filter = 2")
+    s.node('[node name="DoorToStore" type="Area2D" parent="."]', "collision_layer = 0",
+           "collision_mask = 2", "position = Vector2(472, 136)",
+           f'script = {s.res("Script", "res://scripts/door.gd")}', 'target_room = &"store"')
+    s.node('[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToStore"]',
+           'shape = SubResource("RectangleShape2D_door")')
+    s.node('[node name="Spawns" type="Node2D" parent="."]')
+    s.node('[node name="store" type="Marker2D" parent="Spawns"]', "position = Vector2(444, 135)")
+    s.node('[node name="Worker" parent="." node_paths=PackedStringArray("plots", "basket") '
+           f'instance={s.res("PackedScene", "res://scenes/Worker.tscn")}]',
+           "position = Vector2(240, 135)", 'plots = NodePath("../Plots")', 'basket = NodePath("../Basket")')
+
+    (ROOT / "scenes" / "Garden.tscn").write_text(s.text(DOOR_SHAPE), newline="\n")
+
+
+def main() -> None:
+    write_tileset("store", 5, art.STORE_SOLID)
+    write_tileset("garden", art.GARDEN_GRASS_BASE + len(art.GRASS_SHAPES), art.GARDEN_SOLID)
+    build_store()
+    build_garden()
+
+
+if __name__ == "__main__":
+    main()
