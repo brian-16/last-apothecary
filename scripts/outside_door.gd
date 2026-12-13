@@ -1,13 +1,14 @@
 class_name OutsideDoor
-extends ColorRect
-## The store's door to the outside. Open/closed state is shown by colour.
+extends TextureRect
+## The store's door to the outside. Open/closed state is shown by tinting
+## the door sprite green/red.
 ## Toggle with the "toggle_door" action (O). Auto open/close at set times
 ## (design doc §4) comes later.
 
 signal open_changed(is_open: bool)
 
-const OPEN_COLOR := Color(0.35, 0.7, 0.35)
-const CLOSED_COLOR := Color(0.6, 0.15, 0.15)
+const OPEN_TINT := Color(0.7, 1.0, 0.7)
+const CLOSED_TINT := Color(1.0, 0.5, 0.5)
 
 var is_open := true
 ## True if the door is closed because the player closed it (O), not the
@@ -36,4 +37,4 @@ func set_open(value: bool, manual := false) -> void:
 
 
 func _refresh() -> void:
-	color = OPEN_COLOR if is_open else CLOSED_COLOR
+	modulate = OPEN_TINT if is_open else CLOSED_TINT

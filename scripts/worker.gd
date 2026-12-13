@@ -15,10 +15,10 @@ const ARRIVE_DISTANCE := 1.0
 ## workers so they spread out over the plots.
 static var _plot_claims: Dictionary = {}
 
-## Parent node whose ColorRect children are the plots.
+## Parent node whose Control children (plot sprites) are the plots.
 @export var plots: Node
-## ColorRect the worker deposits into.
-@export var basket: ColorRect
+## Control (basket sprite) the worker deposits into.
+@export var basket: Control
 ## Trait id from worker.traits ("" = no trait, e.g. the starting worker).
 @export var trait_id := ""
 
@@ -31,7 +31,7 @@ var _deposit_time: float
 var _herbs_per_trip: int
 var _target := Vector2.ZERO
 var _wait_left := 0.0
-var _plot: ColorRect
+var _plot: Control
 
 @onready var _body: ColorRect = $Body
 
@@ -123,11 +123,11 @@ func _step_toward_target() -> bool:
 
 ## Random plot no other worker has claimed, avoiding the last one used if
 ## possible. If every plot is claimed, any plot (workers just share it).
-func _pick_plot() -> ColorRect:
-	var all: Array[ColorRect] = []
-	var free: Array[ColorRect] = []
+func _pick_plot() -> Control:
+	var all: Array[Control] = []
+	var free: Array[Control] = []
 	for child in plots.get_children():
-		var rect := child as ColorRect
+		var rect := child as Control
 		if rect == null:
 			continue
 		all.append(rect)
@@ -147,5 +147,5 @@ func _release_plot() -> void:
 		_plot_claims.erase(_plot)
 
 
-func _rect_center(rect: ColorRect) -> Vector2:
+func _rect_center(rect: Control) -> Vector2:
 	return rect.global_position + rect.size * 0.5

@@ -20,10 +20,12 @@ signal job_cancelled
 ## Key under "recipes" in data/config.json holding this station's recipes.
 @export var config_key := "cauldron"
 @export var book_title := "Cauldron Book"
-@export var station_color := Color.WHITE
+## Sprite drawn for the station (Cauldron hearth, Seed Forge oven).
+@export var texture: Texture2D
 
 const BAR_WIDTH := 32.0
-const BUSY_TINT := 0.35
+## Sprite modulate while a job runs (brightened so busy stations glow).
+const BUSY_MODULATE := Color(1.3, 1.2, 1.05)
 const FILL_COLOR := Color(0.3, 0.9, 0.35)
 const AWAY_COLOR := Color(0.95, 0.2, 0.2)
 
@@ -38,7 +40,7 @@ var _occupant: Player
 var _elapsed := 0.0
 var _away_time := 0.0
 
-@onready var _body: ColorRect = $Body
+@onready var _body: Sprite2D = $Body
 @onready var _bar: Node2D = $Bar
 @onready var _bar_fill: ColorRect = $Bar/Fill
 
@@ -46,6 +48,7 @@ var _away_time := 0.0
 func _ready() -> void:
 	_leave_grace = Config.get_value("stations.leave_grace", 0.5)
 	recipes = Config.get_value("recipes.%s" % config_key, [])
+	_body.texture = texture
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_show_idle()
@@ -106,7 +109,7 @@ func _start(occupant: Player) -> void:
 	_occupant.occupied_station = self
 	_elapsed = 0.0
 	_away_time = 0.0
-	_body.color = station_color.lerp(Color.WHITE, BUSY_TINT)
+	_body.modulate = BUSY_MODULATE
 	_bar.visible = true
 	_update_bar()
 	print("%s Started: %s" % [job_name, _recipe.get("name", "?")])
@@ -139,7 +142,7 @@ func _release() -> void:
 
 
 func _show_idle() -> void:
-	_body.color = station_color
+	_body.modulate = Color.WHITE
 	_bar.visible = false
 
 
