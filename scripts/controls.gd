@@ -17,6 +17,7 @@ const ACTIONS: Array[Array] = [
 	["assign_worker", "Cycle the nearby worker's job: Garden > Brewer > Fuser > Server"],
 	["toggle_door", "Open / close the shop door"],
 	["next_phase", "Skip to the next phase of the day"],
+	["debug_gold", "Debug: add 1000 gold"],
 ]
 
 ## Keys handled outside the InputMap actions above.

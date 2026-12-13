@@ -13,6 +13,7 @@ The same list is printed to the Godot console when the game starts
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
 | O | Open / close the shop door |
 | N | Skip to the next phase of the day |
+| G | Debug: add 1000 gold (prints the new total to the console) |
 
 While a book is open:
 

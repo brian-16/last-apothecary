@@ -11,6 +11,8 @@ var _rooms: Dictionary = {}  # room_id -> Room
 var _current_room: StringName = &"store"
 var _traveling := false
 
+const DEBUG_GOLD := 1000
+
 
 func _ready() -> void:
 	print(Controls.describe())
@@ -22,6 +24,14 @@ func _ready() -> void:
 	_update_ambience()
 	_day_cycle.phase_changed.connect(_on_phase_changed)
 	_day_cycle.start()
+
+
+## Debug: G adds gold for testing.
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("debug_gold"):
+		Inventory.add("gold", DEBUG_GOLD)
+		print("[debug] +%d gold - now %d gold" % [DEBUG_GOLD, Inventory.count("gold")])
+		get_viewport().set_input_as_handled()
 
 
 ## Door auto-opens for the Day phase and auto-closes otherwise; walk-ins
