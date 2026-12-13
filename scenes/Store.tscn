@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/room.gd" id="1_room"]
 [ext_resource type="Script" path="res://scripts/solid_rects.gd" id="2_solid"]
@@ -7,6 +7,7 @@
 [ext_resource type="Script" path="res://scripts/outside_door.gd" id="5_outside_door"]
 [ext_resource type="Script" path="res://scripts/customer_spawner.gd" id="6_spawner"]
 [ext_resource type="PackedScene" path="res://scenes/Customer.tscn" id="7_customer"]
+[ext_resource type="Script" path="res://scripts/counter_service.gd" id="8_counter"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_door"]
 size = Vector2(16, 32)
@@ -105,12 +106,14 @@ color = Color(0.9, 0.75, 0.2, 1)
 position = Vector2(192, 56)
 job_name = "Fuse"
 config_key = "seed_forge"
+book_title = "Seed Forge Book"
 station_color = Color(0.55, 0.25, 0.75, 1)
 
 [node name="Cauldron" parent="." instance=ExtResource("4_station")]
 position = Vector2(192, 206)
 job_name = "Brew"
 config_key = "cauldron"
+book_title = "Cauldron Book"
 station_color = Color(0.95, 0.5, 0.15, 1)
 
 [node name="ScreenBounds" type="StaticBody2D" parent="."]
@@ -214,3 +217,7 @@ position = Vector2(-56, 151)
 
 [node name="Exit" type="Marker2D" parent="CustomerSpawner"]
 position = Vector2(0, 302)
+
+[node name="CounterService" type="Node" parent="." node_paths=PackedStringArray("customers_parent")]
+script = ExtResource("8_counter")
+customers_parent = NodePath("../Customers")

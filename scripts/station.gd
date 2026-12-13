@@ -1,14 +1,15 @@
 class_name Station
 extends Area2D
-## A crafting station (Seed Forge, Cauldron). The player stands on it and
-## presses "interact" to start a timed job.
+## A crafting station (Seed Forge, Cauldron). Its recipe book (design doc
+## §7: all recipe knowledge lives in the stations) comes from
+## data/config.json "recipes.<config_key>": [{id, name, inputs, outputs,
+## job_time}]. Standing on the station: "open_book" (Tab) opens the book;
+## "interact" (E) quick-starts the first recipe.
 ##
 ## Cancellation Rule (design doc §2): the job needs its occupant for the full
 ## duration. If the occupant is off the station for longer than
 ## stations.leave_grace seconds, the job is cancelled and its inputs are
 ## lost (no refund). One body per station, one station per body.
-## Inputs/outputs per station come from data/config.json
-## ("stations.<config_key>.inputs" / ".outputs", {item: amount}).
 
 signal job_started
 signal job_completed
@@ -16,8 +17,9 @@ signal job_cancelled
 
 ## Word used in messages: "Brew" (Cauldron) or "Fuse" (Seed Forge).
 @export var job_name := "Brew"
-## Key under "stations" in data/config.json holding this station's timings.
+## Key under "recipes" in data/config.json holding this station's recipes.
 @export var config_key := "cauldron"
+@export var book_title := "Cauldron Book"
 @export var station_color := Color.WHITE
 
 const BAR_WIDTH := 32.0
@@ -25,10 +27,11 @@ const BUSY_TINT := 0.35
 const FILL_COLOR := Color(0.3, 0.9, 0.35)
 const AWAY_COLOR := Color(0.95, 0.2, 0.2)
 
-var _job_time: float
+var recipes: Array = []
+
 var _leave_grace: float
-var _inputs: Dictionary = {}
-var _outputs: Dictionary = {}
+var _recipe: Dictionary = {}
+var _job_time := 1.0
 
 var _player_inside: Player
 var _occupant: Player
@@ -41,10 +44,8 @@ var _away_time := 0.0
 
 
 func _ready() -> void:
-	_job_time = Config.get_value("stations.%s.job_time" % config_key, 5.0)
 	_leave_grace = Config.get_value("stations.leave_grace", 0.5)
-	_inputs = Config.get_value("stations.%s.inputs" % config_key, {})
-	_outputs = Config.get_value("stations.%s.outputs" % config_key, {})
+	recipes = Config.get_value("recipes.%s" % config_key, [])
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_show_idle()
@@ -54,11 +55,38 @@ func is_busy() -> bool:
 	return _occupant != null
 
 
+# _input (not _unhandled_input): Godot's GUI consumes Tab for focus
+# navigation before unhandled input runs.
+func _input(event: InputEvent) -> void:
+	if _player_inside == null or not _player_inside.input_enabled or is_busy():
+		return
+	if event.is_action_pressed("open_book"):
+		var book := get_tree().get_first_node_in_group("book_ui") as BookUI
+		if book:
+			book.open(self, _player_inside)
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact") and not recipes.is_empty():
+		start_recipe(recipes[0], _player_inside)
+		get_viewport().set_input_as_handled()
+
+
+## Starts a recipe if the station and occupant are free and the inputs are
+## in stock (they are consumed now). Returns true if the job started.
+func start_recipe(recipe: Dictionary, occupant: Player) -> bool:
+	if is_busy() or occupant.occupied_station != null:
+		return false
+	var inputs: Dictionary = recipe.get("inputs", {})
+	if not Inventory.remove_all(inputs):
+		print("Not enough %ss" % Inventory.first_missing(inputs))
+		return false
+	_recipe = recipe
+	_job_time = float(recipe.get("job_time", 5.0))
+	_start(occupant)
+	return true
+
+
 func _process(delta: float) -> void:
 	if not is_busy():
-		if _player_inside and _player_inside.occupied_station == null \
-				and Input.is_action_just_pressed("interact"):
-			_try_start(_player_inside)
 		return
 
 	_elapsed += delta
@@ -76,13 +104,6 @@ func _process(delta: float) -> void:
 		_update_bar()
 
 
-func _try_start(occupant: Player) -> void:
-	if not Inventory.remove_all(_inputs):
-		print("Not enough %ss" % Inventory.first_missing(_inputs))
-		return
-	_start(occupant)
-
-
 func _start(occupant: Player) -> void:
 	_occupant = occupant
 	_occupant.occupied_station = self
@@ -91,21 +112,22 @@ func _start(occupant: Player) -> void:
 	_body.color = station_color.lerp(Color.WHITE, BUSY_TINT)
 	_bar.visible = true
 	_update_bar()
-	print("%s Started" % job_name)
+	print("%s Started: %s" % [job_name, _recipe.get("name", "?")])
 	job_started.emit()
 
 
 func _complete() -> void:
-	for item: String in _outputs:
-		Inventory.add(item, int(_outputs[item]))
-	print("%s Complete" % job_name)
+	var outputs: Dictionary = _recipe.get("outputs", {})
+	for item: String in outputs:
+		Inventory.add(item, int(outputs[item]))
+	print("%s Complete: %s" % [job_name, _recipe.get("name", "?")])
 	_release()
 	job_completed.emit()
 
 
-## Inputs were consumed in _try_start and are not refunded.
+## Inputs were consumed in start_recipe and are not refunded.
 func _cancel() -> void:
-	print("%s Cancelled" % job_name)
+	print("%s Cancelled: %s" % [job_name, _recipe.get("name", "?")])
 	_release()
 	job_cancelled.emit()
 

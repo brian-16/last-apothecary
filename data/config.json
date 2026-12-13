@@ -9,34 +9,46 @@
 		"move_speed": 60.0,
 		"harvest_time": 3.0,
 		"deposit_time": 1.0,
-		"herbs_per_trip": 1
+		"herbs_per_trip": 1,
+		"traits": [
+			{
+				"id": "fast",
+				"name": "Fast",
+				"weight": 1.0,
+				"speed_multiplier": 1.5,
+				"herbs_per_trip": 1,
+				"color": [
+					0.75,
+					0.95,
+					0.25
+				]
+			},
+			{
+				"id": "lucky",
+				"name": "Lucky",
+				"weight": 1.0,
+				"speed_multiplier": 1.0,
+				"herbs_per_trip": 2,
+				"color": [
+					0.55,
+					1.0,
+					0.6
+				]
+			}
+		]
 	},
 	"stations": {
-		"leave_grace": 0.5,
-		"seed_forge": {
-			"job_time": 5.0,
-			"inputs": {
-				"herb": 1
-			},
-			"outputs": {
-				"seed": 1
-			}
-		},
-		"cauldron": {
-			"job_time": 5.0,
-			"inputs": {
-				"herb": 1
-			},
-			"outputs": {
-				"potion": 1
-			}
-		}
+		"leave_grace": 0.5
 	},
 	"customers": {
-		"spawn_interval": 10.0,
 		"move_speed": 40.0,
 		"closed_door_wait": 8.0,
-		"reopen_price_multiplier": 0.8
+		"reopen_price_multiplier": 0.8,
+		"potion_price": 10,
+		"serve_range": 44.0,
+		"spawn_base_interval": 8.0,
+		"base_patience": 40.0,
+		"impatient_bubble_fraction": 0.3
 	},
 	"day_cycle": {
 		"morning_duration": 60.0,
@@ -45,9 +57,74 @@
 	},
 	"inventory": {
 		"starting": {
+			"gold": 0,
 			"herb": 0,
 			"potion": 0,
 			"seed": 0
 		}
+	},
+	"hiring": {
+		"cost": 50,
+		"max_workers": 6
+	},
+	"recipes": {
+		"cauldron": [
+			{
+				"id": "healing_draught",
+				"name": "Healing Draught",
+				"inputs": {
+					"herb": 1
+				},
+				"outputs": {
+					"potion": 1
+				},
+				"job_time": 5.0
+			}
+		],
+		"seed_forge": [
+			{
+				"id": "herb_seed",
+				"name": "Herb Seed",
+				"inputs": {
+					"herb": 1
+				},
+				"outputs": {
+					"seed": 1
+				},
+				"job_time": 5.0
+			}
+		]
+	},
+	"rating": {
+		"starting_stars": 3.0,
+		"min_stars": 1.0,
+		"max_stars": 5.0,
+		"sale_stars": 0.05,
+		"walkout_stars": -0.1,
+		"sale_rep": 1,
+		"walkout_rep": -2,
+		"max_rep": 1000,
+		"tiers": [
+			{
+				"name": "Unknown",
+				"min": 0
+			},
+			{
+				"name": "Known",
+				"min": 100
+			},
+			{
+				"name": "Respected",
+				"min": 300
+			},
+			{
+				"name": "Renowned",
+				"min": 550
+			},
+			{
+				"name": "Legendary",
+				"min": 800
+			}
+		]
 	}
 }

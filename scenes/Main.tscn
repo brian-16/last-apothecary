@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/Store.tscn" id="2_store"]
@@ -7,6 +7,10 @@
 [ext_resource type="Script" path="res://scripts/day_cycle.gd" id="5_day_cycle"]
 [ext_resource type="Script" path="res://scripts/phase_label.gd" id="6_phase_label"]
 [ext_resource type="Script" path="res://scripts/inventory_label.gd" id="7_inventory_label"]
+[ext_resource type="Script" path="res://scripts/hiring.gd" id="8_hiring"]
+[ext_resource type="PackedScene" path="res://scenes/Worker.tscn" id="9_worker"]
+[ext_resource type="Script" path="res://scripts/book_ui.gd" id="10_book"]
+[ext_resource type="Script" path="res://scripts/rating_label.gd" id="11_rating_label"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_main")
@@ -27,6 +31,11 @@ anchor_mode = 0
 [node name="DayCycle" type="Node" parent="."]
 script = ExtResource("5_day_cycle")
 
+[node name="Hiring" type="Node" parent="." node_paths=PackedStringArray("garden")]
+script = ExtResource("8_hiring")
+worker_scene = ExtResource("9_worker")
+garden = NodePath("../Rooms/Garden")
+
 [node name="HUD" type="CanvasLayer" parent="."]
 layer = 5
 
@@ -41,11 +50,21 @@ text = "Morning: 60s"
 script = ExtResource("6_phase_label")
 day_cycle = NodePath("../../DayCycle")
 
+[node name="RatingLabel" type="Label" parent="HUD"]
+offset_left = 84.0
+offset_top = 1.0
+offset_right = 210.0
+offset_bottom = 15.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+text = "Stars: 3.00 | Rep: 0"
+script = ExtResource("11_rating_label")
+
 [node name="InventoryLabel" type="Label" parent="HUD"]
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -204.0
+offset_left = -260.0
 offset_top = 1.0
 offset_right = -4.0
 offset_bottom = 15.0
@@ -54,9 +73,48 @@ mouse_filter = 2
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
 theme_override_font_sizes/font_size = 10
-text = "Herbs: 0 | Potions: 0 | Seeds: 0"
+text = "Gold: 0 | Herbs: 0 | Potions: 0 | Seeds: 0"
 horizontal_alignment = 2
 script = ExtResource("7_inventory_label")
+
+[node name="BookUI" type="CanvasLayer" parent="."]
+layer = 6
+script = ExtResource("10_book")
+
+[node name="Panel" type="ColorRect" parent="BookUI"]
+offset_left = 136.0
+offset_top = 70.0
+offset_right = 344.0
+offset_bottom = 200.0
+color = Color(0.12, 0.09, 0.07, 0.95)
+
+[node name="Title" type="Label" parent="BookUI/Panel"]
+offset_left = 8.0
+offset_top = 4.0
+offset_right = 200.0
+offset_bottom = 18.0
+mouse_filter = 2
+theme_override_font_sizes/font_size = 10
+text = "Book"
+
+[node name="List" type="Control" parent="BookUI/Panel"]
+layout_mode = 3
+anchors_preset = 0
+offset_left = 8.0
+offset_top = 24.0
+offset_right = 200.0
+offset_bottom = 110.0
+mouse_filter = 2
+
+[node name="Hint" type="Label" parent="BookUI/Panel"]
+offset_left = 8.0
+offset_top = 114.0
+offset_right = 200.0
+offset_bottom = 128.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+theme_override_font_sizes/font_size = 8
+text = "E / click: brew    W/S: select    Tab/Esc: close"
 
 [node name="FadeLayer" type="CanvasLayer" parent="."]
 layer = 10

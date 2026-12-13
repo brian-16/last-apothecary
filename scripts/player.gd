@@ -11,6 +11,7 @@ var _speed: float
 
 
 func _ready() -> void:
+	add_to_group("player")
 	_speed = Config.get_value("player.move_speed", 80.0)
 
 

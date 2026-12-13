@@ -4,13 +4,20 @@ extends CharacterBody2D
 ## goes in and stands at the counter. If it's closed, shows an annoyed "!"
 ## and waits customers.closed_door_wait seconds: if the door reopens in
 ## that time it goes in at the reopen price multiplier (design doc §4),
-## otherwise it walks off down the sidewalk and frees itself.
+## otherwise it walks off down the sidewalk and frees itself. At the counter
+## it waits base_patience x (0.5 + stars/10) seconds (design doc §5) to be
+## served, showing the "!" bubble when nearly out of patience, then leaves.
 
-## Emitted when the customer gives up at a closed door. The design doc's
-## penalties (-0.10 star, -2 rep) hook in here once stars/rep exist.
-signal walked_out(customer: Customer)
+## Emitted when the customer buys a potion.
+signal served(customer: Customer)
+## Emitted when the customer leaves without buying. reason is
+## "door_closed" (gave up at a closed door) or "impatient" (waited too long
+## at the counter).
+signal walked_out(customer: Customer, reason: String)
 
 enum State { WALK_TO_DOOR, WAIT_OUTSIDE, ENTER, AT_COUNTER, LEAVE }
+
+const HAPPY_COLOR := Color(0.35, 0.9, 0.4)
 
 const ARRIVE_DISTANCE := 1.0
 
@@ -23,15 +30,20 @@ var _speed: float
 var _wait_time: float
 var _reopen_multiplier: float
 var _wait_left := 0.0
+var _patience := 0.0
+var _patience_left := 0.0
+var _bubble_fraction: float
 var _path: Array[Vector2] = []
 
 @onready var _bubble: Node2D = $Bubble
+@onready var _body: ColorRect = $Body
 
 
 func _ready() -> void:
 	_speed = Config.get_value("customers.move_speed", 40.0)
 	_wait_time = Config.get_value("customers.closed_door_wait", 8.0)
 	_reopen_multiplier = Config.get_value("customers.reopen_price_multiplier", 0.8)
+	_bubble_fraction = Config.get_value("customers.impatient_bubble_fraction", 0.3)
 	_bubble.visible = false
 	_path = [spawner.door_front_position()]
 
@@ -55,10 +67,38 @@ func _physics_process(delta: float) -> void:
 		State.ENTER:
 			if _follow_path():
 				state = State.AT_COUNTER
-				print("Customer at counter (price x%.2f)" % price_multiplier)
+				_patience = float(Config.get_value("customers.base_patience", 40.0)) \
+						* (0.5 + Rating.stars / 10.0)
+				_patience_left = _patience
+				print("Customer at counter (price x%.2f, patience %.0fs)" % [price_multiplier, _patience])
+		State.AT_COUNTER:
+			_patience_left -= delta
+			_bubble.visible = _patience_left <= _patience * _bubble_fraction
+			if _patience_left <= 0.0:
+				print("Customer gave up waiting at the counter")
+				walked_out.emit(self, "impatient")
+				_leave_from_counter()
 		State.LEAVE:
 			if _follow_path():
 				queue_free()
+
+
+func is_waiting_at_counter() -> bool:
+	return state == State.AT_COUNTER
+
+
+## Called when a sale is made: turn happy (green) and walk out.
+func serve() -> void:
+	_body.color = HAPPY_COLOR
+	served.emit(self)
+	_leave_from_counter()
+
+
+func _leave_from_counter() -> void:
+	_bubble.visible = false
+	spawner.release_counter_spot(self)
+	_path = [spawner.inside_position(), spawner.door_front_position(), spawner.exit_position()]
+	state = State.LEAVE
 
 
 func _enter() -> void:
@@ -80,7 +120,7 @@ func _leave() -> void:
 	_path = [spawner.exit_position()]
 	state = State.LEAVE
 	print("Customer left (door closed)")
-	walked_out.emit(self)
+	walked_out.emit(self, "door_closed")
 
 
 ## Walks the waypoint list in order; returns true once it is empty.

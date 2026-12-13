@@ -1,8 +1,10 @@
 class_name CustomerSpawner
 extends Node2D
-## Spawns walk-in customers at the top of the sidewalk on a fixed interval
-## (customers.spawn_interval). The design doc's star-based spawn rate (§5)
-## replaces the fixed interval once stars exist.
+## Spawns walk-in customers at the top of the sidewalk. Interval follows
+## design doc §5: spawn_base_interval x (6 - stars) / 2 (8s base: 4s at
+## 5 stars, 12s at 3 stars, 20s at 1 star). Applies walkout penalties:
+## always for impatient customers; for a closed door only if it was closed
+## manually (the scheduled day-end close carries no penalty, §4).
 ## Child markers give the customers' route: DoorFront (on the sidewalk,
 ## facing the door), Inside (just inside the door), Exit (off the bottom of
 ## the sidewalk; foot traffic is one-way).
@@ -20,7 +22,7 @@ var spawning_enabled := true:
 		spawning_enabled = value
 		_elapsed = 0.0
 
-var _interval: float
+var _base_interval: float
 var _elapsed := 0.0
 var _claims: Dictionary = {}  # Marker2D -> Customer
 
@@ -30,21 +32,27 @@ var _claims: Dictionary = {}  # Marker2D -> Customer
 
 
 func _ready() -> void:
-	_interval = Config.get_value("customers.spawn_interval", 10.0)
+	_base_interval = Config.get_value("customers.spawn_base_interval", 8.0)
 
 
 func _process(delta: float) -> void:
 	if not spawning_enabled:
 		return
 	_elapsed += delta
-	if _elapsed >= _interval:
-		_elapsed -= _interval
+	var interval := current_interval()
+	if _elapsed >= interval:
+		_elapsed -= interval
 		spawn_customer()
+
+
+func current_interval() -> float:
+	return _base_interval * (6.0 - Rating.stars) / 2.0
 
 
 func spawn_customer() -> Customer:
 	var customer: Customer = customer_scene.instantiate()
 	customer.spawner = self
+	customer.walked_out.connect(_on_walked_out)
 	customers_parent.add_child(customer)
 	customer.global_position = global_position
 	return customer
@@ -71,3 +79,16 @@ func claim_counter_spot(customer: Customer) -> Vector2:
 			_claims[spot] = customer
 			return (spot as Marker2D).global_position
 	return inside_position()
+
+
+func release_counter_spot(customer: Customer) -> void:
+	for spot: Node in _claims.keys():
+		if _claims[spot] == customer:
+			_claims.erase(spot)
+
+
+func _on_walked_out(_customer: Customer, reason: String) -> void:
+	if reason == "door_closed" and not door.closed_manually:
+		print("(No penalty: door closed on schedule)")
+		return
+	Rating.record_walkout()
