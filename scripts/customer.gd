@@ -96,6 +96,11 @@ func is_waiting_at_counter() -> bool:
 	return state == State.AT_COUNTER
 
 
+## Seconds spent waiting at the counter so far (0 if not there).
+func waited_time() -> float:
+	return _patience - _patience_left if state == State.AT_COUNTER else 0.0
+
+
 ## Called when a sale is made: turn happy (green) and walk out.
 func serve() -> void:
 	_sprite.modulate = HAPPY_MODULATE

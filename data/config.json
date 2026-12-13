@@ -42,6 +42,8 @@
 			}
 		],
 		"serve_time": 1.0,
+		"stock_time": 0.6,
+		"serve_after_wait": 3.0,
 		"station_retry_time": 1.0
 	},
 	"stations": {
@@ -69,7 +71,7 @@
 	},
 	"hiring": {
 		"cost": 50,
-		"max_workers": 6,
+		"max_workers": 15,
 		"hire_range": 44.0,
 		"assign_range": 28.0
 	},

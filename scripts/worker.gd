@@ -19,8 +19,17 @@ extends CharacterBody2D
 ##    player starts from the book are run by the worker (the player can walk
 ##    away), and whenever the station is idle the worker starts the recipe
 ##    whose product is scarcest, pulling the ingredients from the Inventory.
+##    Fused seeds go to the Inventory. A Brewer instead carries the potions
+##    it brews, shown in an ItemBubble over its head, to the Display Shelf,
+##    puts them on it, and walks back to the Cauldron.
 ##  - Server: stands behind the bar and sells waiting customers potions off
 ##    the Display Shelf (through CounterService.sell), earning the gold.
+## Serving on the way: a worker carrying potions to the shelf breaks off
+## for any customer who has waited at the counter for worker.serve_after_wait
+## seconds (and no one else is serving), sells them a potion from its hands,
+## then carries on with the delivery (or, empty-handed, back to its post).
+## Reassigning (C) mid-task lets the worker finish the task first: a brew or
+## fuse, a delivery, a sale, or planting/harvesting/depositing herbs.
 ## Workers walk between the store and the garden through the door between
 ## them. Moves in straight lines between waypoints (in the store, around the
 ## bar via the passage below its end) and collides with walls and furniture;
@@ -31,6 +40,7 @@ enum Assignment { GARDEN, BREWER, FUSER, SERVER }
 enum State {
 	IDLE, WANDER, WALK_TO_PLOT, PLANT, HARVEST, WALK_TO_BASKET, DEPOSIT,
 	TRAVEL, CHANGING_ROOM, AT_STATION, AT_BAR, WALK_TO_CUSTOMER, SERVING,
+	STOCK_SHELF,
 }
 enum Job { NONE, PLANT, HARVEST }
 
@@ -49,6 +59,8 @@ const BAR_SERVE_X := 118.0
 const BAR_HOME := Vector2(BAR_SERVE_X, 120)
 ## Where a Brewer/Fuser stands, relative to its station's centre.
 const STATION_STAND_OFFSET := Vector2(12, 10)
+## Where a worker stands to stock the Display Shelf, relative to its origin.
+const SHELF_STAND_OFFSET := Vector2(0, 14)
 ## Garden-local point on the path in front of the door to the store.
 const GARDEN_DOOR_APPROACH := Vector2(420, 136)
 
@@ -83,6 +95,8 @@ var _deposit_time: float
 var _serve_time: float
 var _station_retry_time: float
 var _herbs_per_trip: int
+var _stock_time: float
+var _serve_after_wait: float
 
 var _path: Array[Vector2] = []
 var _next_room: Room  # entered when a TRAVEL path ends, if set
@@ -92,6 +106,7 @@ var _stuck_time := 0.0
 var _plot: Crop
 var _job: Job = Job.NONE
 var _carrying := ""  # herb type picked at the last harvest
+var _potions: Array[String] = []  # potion ids carried to the shelf
 var _station: Station
 var _customer: Customer
 var _facing := "down"
@@ -100,6 +115,7 @@ var _store: Room
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _label: Label = $AssignmentLabel
+@onready var _bubble: ItemBubble = $ItemBubble
 
 
 func _ready() -> void:
@@ -112,8 +128,11 @@ func _ready() -> void:
 	_serve_time = Config.get_value("worker.serve_time", 1.0)
 	_station_retry_time = Config.get_value("worker.station_retry_time", 1.0)
 	_herbs_per_trip = int(Config.get_value("worker.herbs_per_trip", 1))
+	_stock_time = Config.get_value("worker.stock_time", 0.6)
+	_serve_after_wait = Config.get_value("worker.serve_after_wait", 3.0)
 	CharacterLooks.apply(_sprite, look)
 	_label.position.y -= CharacterLooks.head_raise(look)
+	_bubble.position.y -= CharacterLooks.head_raise(look)
 	_find_rooms()
 	_apply_trait()
 	_update_label()
@@ -137,11 +156,49 @@ func set_assignment(value: Assignment) -> void:
 	assignment = value
 	_update_label()
 	print("Worker%s is now: %s" % [" (%s)" % trait_name if trait_name != "" else "", assignment_name])
-	if occupied_station != null:
-		print("  (finishing the current %s first)" % occupied_station.job_name.to_lower())
-		return  # AT_STATION switches over once the job is done
-	_leave_station()
+	var task := _current_task()
+	if task != "":
+		# Each task ends by picking the next one (_resume / _choose_task /
+		# AT_STATION), which follows the new assignment.
+		print("  (finishing %s first)" % task)
+		return
 	_resume()
+
+
+## Potions or other products from a finished station job: a worker carries
+## the potions to the Display Shelf (showing them in its bubble) and
+## returns the rest, which go to the Inventory.
+func take_products(made: Dictionary) -> Dictionary:
+	var rest := {}
+	for id: String in made:
+		if Inventory.is_potion(id):
+			for i in int(made[id]):
+				_potions.append(id)
+		else:
+			rest[id] = made[id]
+	if not _potions.is_empty():
+		_show_carried()
+		_deliver()
+	return rest
+
+
+## What the worker is in the middle of and won't drop when reassigned, or
+## "" if it can switch straight away.
+func _current_task() -> String:
+	if occupied_station != null:
+		return "the current %s" % occupied_station.job_name.to_lower()
+	if not _potions.is_empty():
+		return "delivering potions to the shelf"
+	match state:
+		State.PLANT:
+			return "planting"
+		State.HARVEST, State.WALK_TO_BASKET, State.DEPOSIT:
+			return "the harvest"
+		State.SERVING:
+			return "serving a customer"
+		State.CHANGING_ROOM:
+			return "going through the door"
+	return ""
 
 
 func _find_rooms() -> void:
@@ -176,6 +233,9 @@ func _update_label() -> void:
 func _exit_tree() -> void:
 	_release_plot()
 	_release_customer()
+	for id in _potions:  # don't lose carried potions
+		Inventory.add(id)
+	_potions.clear()
 
 
 # --- Planning ------------------------------------------------------------------
@@ -185,6 +245,7 @@ func _exit_tree() -> void:
 func _resume() -> void:
 	_release_plot()
 	_release_customer()
+	_leave_station()
 	velocity = Vector2.ZERO
 	var room := _garden if assignment == Assignment.GARDEN else _store
 	if room and get_parent() != room:
@@ -285,7 +346,9 @@ func _physics_process(delta: float) -> void:
 			if _wait_left <= 0.0:
 				_choose_task()
 		State.TRAVEL:
-			if _follow_path():
+			if not _potions.is_empty() and _serve_on_the_way():
+				pass
+			elif _follow_path():
 				if _next_room:
 					state = State.CHANGING_ROOM
 					_change_room.call_deferred(_next_room)
@@ -297,18 +360,19 @@ func _physics_process(delta: float) -> void:
 			_look_for_customer()
 		State.WALK_TO_CUSTOMER:
 			if not _customer_waiting():
-				_release_customer()
-				_enter_state(State.AT_BAR)
+				_after_serving()
 			elif _follow_path():
 				_enter_state(State.SERVING)
 		State.SERVING:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
-				var service := get_tree().get_first_node_in_group("counter_service") as CounterService
-				if service and _customer_waiting():
-					service.sell(_customer, "Server")
-				_release_customer()
-				_enter_state(State.AT_BAR)
+				_sell_to_customer()
+				_after_serving()
+		State.STOCK_SHELF:
+			_wait_left -= delta
+			if _wait_left <= 0.0:
+				_stock_shelf()
+				_resume()
 	_update_animation()
 
 
@@ -338,12 +402,17 @@ func _enter_state(new_state: State) -> void:
 			_wait_left = 0.0
 		State.SERVING:
 			_wait_left = _serve_time
+		State.STOCK_SHELF:
+			_wait_left = _stock_time
 
 
 # --- Garden ------------------------------------------------------------------------
 
 ## Takes the best free job (harvest beats planting), or wanders.
 func _choose_task() -> void:
+	if assignment != Assignment.GARDEN:  # reassigned while busy
+		_resume()
+		return
 	_job = Job.NONE
 	_plot = _find_plot(Crop.Stage.READY)
 	if _plot:
@@ -430,6 +499,52 @@ func _work_station(delta: float) -> void:
 		_station.start_recipe(recipe, self)
 
 
+## Walks from wherever it is in the store to the Display Shelf.
+func _deliver() -> void:
+	var display := _display()
+	if display == null:
+		_stock_shelf()
+		return
+	_walk(_store_route(global_position, display.global_position + SHELF_STAND_OFFSET), State.STOCK_SHELF)
+
+
+## Puts the carried potions on the shelf (any that don't fit go to the
+## Inventory) and hides the bubble.
+func _stock_shelf() -> void:
+	var display := _display()
+	var placed: PackedStringArray = []
+	var spare := 0
+	for id in _potions:
+		if display and display.add_potion(id):
+			placed.append(Inventory.display_name(id))
+		else:
+			Inventory.add(id)
+			spare += 1
+	if not placed.is_empty():
+		print("%s put %s on the shelf (%d on display)" % [
+			_who(), ", ".join(placed), display.stock_count()])
+	if spare > 0:
+		print("  the shelf is full - %d potion(s) went to the stockroom (Inventory)" % spare)
+	_potions.clear()
+	_bubble.hide_item()
+
+
+func _show_carried() -> void:
+	if _potions.is_empty():
+		_bubble.hide_item()
+		return
+	var icon_path: String = Inventory.type_info(_potions[0]).get("icon", "")
+	_bubble.show_item(load(icon_path) as Texture2D if icon_path != "" else null, _potions.size())
+
+
+func _display() -> PotionDisplay:
+	return get_tree().get_first_node_in_group("potion_display") as PotionDisplay
+
+
+func _who() -> String:
+	return "The %s%s" % ["%s " % trait_name if trait_name != "" else "", assignment_name]
+
+
 func _leave_station() -> void:
 	if _station and _station.assigned_worker == self:
 		_station.assigned_worker = null
@@ -461,6 +576,59 @@ func _look_for_customer() -> void:
 	_serve_claims[best] = self
 	_enter_state(State.WALK_TO_CUSTOMER)
 	_path = [_store.to_global(Vector2(BAR_SERVE_X, _store.to_local(best.global_position).y))]
+
+
+## While carrying potions: if a customer has waited serve_after_wait seconds
+## and nobody is serving them, break off the delivery and go sell them one
+## from our hands. Returns true if it did.
+func _serve_on_the_way() -> bool:
+	if get_parent() != _store:
+		return false
+	var service := get_tree().get_first_node_in_group("counter_service") as CounterService
+	if service == null:
+		return false
+	var best: Customer = null
+	for customer in service.waiting_customers():
+		var holder: Variant = _serve_claims.get(customer)
+		if holder != null and is_instance_valid(holder) and holder != self:
+			continue
+		if customer.waited_time() < _serve_after_wait:
+			continue
+		if best == null or customer.waited_time() > best.waited_time():
+			best = customer  # whoever has waited longest
+	if best == null:
+		return false
+	_customer = best
+	_serve_claims[best] = self
+	print("%s stops on the way to the shelf to serve a customer (waited %.0fs)" % [
+		_who(), best.waited_time()])
+	_enter_state(State.WALK_TO_CUSTOMER)
+	_path = _store_route(global_position,
+		_store.to_global(Vector2(BAR_SERVE_X, _store.to_local(best.global_position).y)))
+	return true
+
+
+## Sells the customer a carried potion if we have one, else one off the shelf.
+func _sell_to_customer() -> void:
+	var service := get_tree().get_first_node_in_group("counter_service") as CounterService
+	if service == null or not _customer_waiting():
+		return
+	var potion := "" if _potions.is_empty() else _potions[0]
+	if service.sell(_customer, assignment_name, potion) and potion != "":
+		_potions.remove_at(0)
+		_show_carried()
+
+
+## Back to what we were doing: the delivery if still carrying, else the
+## bar (a Server) or our post.
+func _after_serving() -> void:
+	_release_customer()
+	if not _potions.is_empty():
+		_deliver()
+	elif assignment == Assignment.SERVER and get_parent() == _store:
+		_enter_state(State.AT_BAR)
+	else:
+		_resume()
 
 
 func _customer_waiting() -> bool:

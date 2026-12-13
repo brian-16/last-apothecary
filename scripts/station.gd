@@ -156,12 +156,19 @@ func _start(occupant: Node2D) -> void:
 	job_started.emit()
 
 
+## The products go to the Inventory, except what a Worker occupant takes
+## to carry (a Brewer carries its potions to the Display Shelf).
 func _complete() -> void:
-	var added := Inventory.add_outputs(_recipe.get("outputs", {}))
+	var made := Inventory.roll_outputs(_recipe.get("outputs", {}))
 	var names: PackedStringArray = []
-	for item: String in added:
-		names.append("%d %s" % [added[item], Inventory.display_name(item)])
+	for item: String in made:
+		names.append("%d %s" % [made[item], Inventory.display_name(item)])
 	print("%s Complete: %s -> %s" % [job_name, _recipe.get("name", "?"), ", ".join(names)])
+	var rest := made
+	if _occupant is Worker:
+		rest = (_occupant as Worker).take_products(made)
+	for item: String in rest:
+		Inventory.add(item, rest[item])
 	_release()
 	job_completed.emit()
 

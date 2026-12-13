@@ -40,12 +40,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	sell(customer)
 
 
-## Sells a customer one potion off the Display Shelf; returns false (and
-## sells nothing) if the shelf is empty.
-func sell(customer: Customer, seller := "") -> bool:
+## Sells a customer one potion off the Display Shelf, or the given potion
+## (one a worker is carrying) if potion is set; returns false (and sells
+## nothing) if there's nothing to sell.
+func sell(customer: Customer, seller := "", potion := "") -> bool:
 	if customer == null or not customer.is_waiting_at_counter():
 		return false
-	var potion := display.take_potion() if display else ""
+	if potion == "":
+		potion = display.take_potion() if display else ""
 	if potion == "":
 		print("The display shelf is empty - stock it first (F at the shelf)")
 		return false

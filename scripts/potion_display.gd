@@ -79,6 +79,18 @@ func stock_from_inventory() -> int:
 	return placed
 
 
+## Puts one potion of type id on the shelf (a Brewer delivering it); returns
+## false if there's no room for it.
+func add_potion(id: String) -> bool:
+	var slot := _slot_for(id)
+	if slot.is_empty() or int(slot.count) >= per_slot:
+		return false
+	slot.id = id
+	slot.count += 1
+	_rebuild()
+	return true
+
+
 ## Sells one potion off the shelf (a random stocked type): removes its
 ## sprite and returns its type id, or "" if the shelf is empty.
 func take_potion() -> String:

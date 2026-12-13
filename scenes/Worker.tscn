@@ -1,7 +1,8 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/worker.gd" id="1_worker"]
 [ext_resource type="SpriteFrames" path="res://assets/characters/wizard_frames.tres" id="2_frames"]
+[ext_resource type="PackedScene" path="res://scenes/ItemBubble.tscn" id="3_bubble"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
 size = Vector2(12, 8)
@@ -31,3 +32,6 @@ offset_bottom = -22.0
 mouse_filter = 2
 text = "Garden"
 horizontal_alignment = 1
+
+[node name="ItemBubble" parent="." instance=ExtResource("3_bubble")]
+position = Vector2(0, -35)

@@ -66,15 +66,29 @@ func add(item: String, amount := 1) -> void:
 ## Adds a recipe's outputs ({item: amount}), resolving categories to random
 ## types. Returns the concrete items added ({id: amount}).
 func add_outputs(outputs: Dictionary) -> Dictionary:
-	var added := {}
+	var added := roll_outputs(outputs)
+	for id: String in added:
+		add(id, added[id])
+	return added
+
+
+## Resolves a recipe's outputs ({item: amount}) to concrete types without
+## adding them: categories become random types. Returns {id: amount}.
+func roll_outputs(outputs: Dictionary) -> Dictionary:
+	var rolled := {}
 	for item: String in outputs:
 		for i in int(outputs[item]):
 			var id := random_type(item) if is_category(item) else item
-			if id == "":
-				continue
-			add(id)
-			added[id] = int(added.get(id, 0)) + 1
-	return added
+			if id != "":
+				rolled[id] = int(rolled.get(id, 0)) + 1
+	return rolled
+
+
+func is_potion(id: String) -> bool:
+	for type: Dictionary in potion_types:
+		if type.id == id:
+			return true
+	return false
 
 
 ## A random type id of a category, or "" if it has none.

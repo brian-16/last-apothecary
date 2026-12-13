@@ -6,7 +6,7 @@ extends Node
 ##    hiring.cost gold, and they become a Worker on the spot, keeping their
 ##    look (a Knight customer becomes a Knight worker), with a weighted
 ##    random trait from worker.traits. New workers
-##    start on the Garden assignment and walk out to the garden.
+##    start on a random job (Garden, Brewer, Fuser or Server) and head to it.
 ##  - "assign_worker" (C) next to a worker (within hiring.assign_range)
 ##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
 ## Capped at hiring.max_workers (all workers counted). Wages (10g/day) are
@@ -46,8 +46,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			worker.cycle_assignment()
 
 
-## Turns a waiting customer into a Worker (Garden assignment) where they
-## stand. Returns the worker, or null if hiring isn't possible.
+## Turns a waiting customer into a Worker where they stand, with a random
+## starting job (Garden, Brewer, Fuser or Server). Returns the worker, or
+## null if hiring isn't possible.
 func hire_customer(customer: Customer) -> Worker:
 	if get_tree().get_nodes_in_group("workers").size() >= _max_workers:
 		print("Can't hire: already at %d workers" % _max_workers)
@@ -64,11 +65,12 @@ func hire_customer(customer: Customer) -> Worker:
 	var worker: Worker = worker_scene.instantiate()
 	worker.trait_id = t.get("id", "")
 	worker.look = customer.look
+	worker.assignment = (randi() % Worker.Assignment.size()) as Worker.Assignment
 	room.add_child(worker)
 	worker.global_position = spot
 	var who := CharacterLooks.display_name(worker.look)
-	print("Hired %s %s for %d gold - trait: %s" % [
-		"an" if who[0].to_lower() in "aeiou" else "a", who, _cost, _describe(t)])
+	print("Hired %s %s for %d gold - trait: %s - starting job: %s" % [
+		"an" if who[0].to_lower() in "aeiou" else "a", who, _cost, _describe(t), worker.assignment_name])
 	return worker
 
 
