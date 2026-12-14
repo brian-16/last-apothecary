@@ -7,7 +7,12 @@ extends Node2D
 ## customers.spawn_interval_one_star (20s) at 1 star along a curve to
 ## customers.spawn_interval_five_stars (1.5s) at 5: about 13s at 3 stars,
 ## 7.6s at 4. From 4 stars up some walk-ins also bring a friend (up to
-## customers.rush_chance at 5 stars), so a 5-star shop gets real rushes. Applies walkout penalties:
+## customers.rush_chance at 5 stars), so a 5-star shop gets real rushes.
+## Past five (prestige stars, Rating.star_cap) the gap keeps shrinking to
+## customers.spawn_interval_seven_stars (0.6s) at 7 and friends come along
+## more often (customers.rush_chance_seven_stars), so a 6-7 star shop is
+## packed. Which looks walk in depends on the Stars too
+## (CharacterLooks.random_look). Applies walkout penalties:
 ## always for impatient customers; for a closed door only if it was closed
 ## manually (the scheduled day-end close carries no penalty, §4).
 ## Child markers give the customers' route: DoorFront (on the sidewalk,
@@ -32,6 +37,8 @@ var _slowest: float
 var _fastest: float
 var _curve: float
 var _rush_chance: float
+var _fastest_prestige: float
+var _rush_chance_prestige: float
 var _elapsed := 0.0
 
 @onready var _door_front: Marker2D = $DoorFront
@@ -44,6 +51,8 @@ func _ready() -> void:
 	_fastest = Config.get_value("customers.spawn_interval_five_stars", 1.5)
 	_curve = Config.get_value("customers.spawn_curve", 1.4)
 	_rush_chance = Config.get_value("customers.rush_chance", 0.35)
+	_fastest_prestige = Config.get_value("customers.spawn_interval_seven_stars", 0.6)
+	_rush_chance_prestige = Config.get_value("customers.rush_chance_seven_stars", 0.75)
 
 
 func _process(delta: float) -> void:
@@ -58,14 +67,23 @@ func _process(delta: float) -> void:
 			_spawn_friend.call_deferred()
 
 
-## Seconds between walk-ins at the current Stars (1..5).
+## Seconds between walk-ins at the current Stars (1..7).
 func current_interval() -> float:
-	var t := clampf((Rating.stars - 1.0) / 4.0, 0.0, 1.0)
+	return interval_at(Rating.stars)
+
+
+func interval_at(stars: float) -> float:
+	if stars > 5.0:
+		return lerpf(_fastest, _fastest_prestige, clampf((stars - 5.0) / 2.0, 0.0, 1.0))
+	var t := clampf((stars - 1.0) / 4.0, 0.0, 1.0)
 	return lerpf(_slowest, _fastest, pow(t, _curve))
 
 
-## Chance a walk-in brings a friend: none below 4 stars, rush_chance at 5.
+## Chance a walk-in brings a friend: none below 4 stars, rush_chance at 5,
+## rising to rush_chance_seven_stars at 7.
 func rush_chance() -> float:
+	if Rating.stars > 5.0:
+		return lerpf(_rush_chance, _rush_chance_prestige, clampf((Rating.stars - 5.0) / 2.0, 0.0, 1.0))
 	return clampf(Rating.stars - 4.0, 0.0, 1.0) * _rush_chance
 
 
@@ -78,7 +96,7 @@ func _spawn_friend() -> void:
 func spawn_customer() -> Customer:
 	var customer: Customer = customer_scene.instantiate()
 	customer.spawner = self
-	customer.look = CharacterLooks.random_look()
+	customer.look = CharacterLooks.random_look(Rating.stars)
 	customer.walked_out.connect(_on_walked_out)
 	var from_top := randf() < 0.5
 	customer.exit_point = exit_position() if from_top else global_position

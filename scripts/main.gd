@@ -41,6 +41,7 @@ func _ready() -> void:
 		_rooms[room.room_id] = room
 		for door in room.get_doors():
 			door.player_entered.connect(_on_door_entered)
+	Critters.populate(_rooms)
 	_update_camera()
 	_update_ambience()
 	_day_cycle.phase_changed.connect(_on_phase_changed)

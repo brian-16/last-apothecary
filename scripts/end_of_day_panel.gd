@@ -131,8 +131,8 @@ func refresh() -> void:
 	var sat := _rows.satisfaction as Label
 	sat.text = "%d%%" % roundi(happy * 100.0) if happy >= 0.0 else "-"
 	sat.add_theme_color_override("font_color", UiKit.GOOD if happy >= 0.7 or happy < 0.0 else UiKit.BAD)
-	_satisfaction_detail.text = "%d served, %d walked out   Rating %.1f / 5.0" % [
-		Ledger.sale_count, Ledger.walkouts, Rating.stars]
+	_satisfaction_detail.text = "%d served, %d walked out   Rating %.1f / %.1f" % [
+		Ledger.sale_count, Ledger.walkouts, Rating.stars, Rating.star_cap()]
 	var net := Ledger.net()
 	_net.text = ("+%dg" if net >= 0 else "-%dg") % absi(net)
 	_net.add_theme_color_override("font_color", UiKit.GOOD if net >= 0 else UiKit.BAD)

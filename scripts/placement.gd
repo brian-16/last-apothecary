@@ -2,8 +2,11 @@ class_name Placement
 extends Node2D
 ## Placement mode, started from the Book's Shop tab. A ghost of the piece
 ## follows the mouse, snapped to the 16 px grid, green where it can go and
-## red where it can't. Each left click drops a ghost there (you can place
-## several); clicking a ghost again, or right clicking it, takes it back.
+## red where it can't. Press and drag to the cell you want, then let go to
+## drop a ghost there (a plain click drops it where you clicked; you can
+## place several). A dropped ghost can be dragged to another cell before
+## confirming (a Garden Plot is easy to nudge onto the right tile);
+## clicking a ghost without dragging, or right clicking, takes it back.
 ## A bar at the bottom shows how many and the total price: Confirm (or
 ## Enter) pays for them all and builds them; Cancel (or Esc) drops them all
 ## and costs nothing. Gold is only taken on confirming, and you can't drop
@@ -34,6 +37,13 @@ extends Node2D
 ## click on a placed counter with nobody in line flips it in place, if its
 ## new spots are open and reachable.
 ##
+## Moving decor: the store's floor props (tables, stools, plants, crates,
+## barrels, shelves: any solid Prop standing on the floor) can be picked up
+## the same way. They move freely on a PROP_SNAP px grid, must stand on the
+## shop floor clear of walls, other furniture, stations and everyone's
+## working spots, and mustn't wall a spot off. Things resting on a prop
+## (the mugs on the tables) move with it. Wall decorations stay put.
+##
 ## Selling: a quick click (no drag) on a piece pops a "Sell +Ng" button
 ## over it (a Cauldron or Seed Forge opens its book instead, which has
 ## the Sell button with its queue): SELL_REFUND of its build price comes back. Its potions move to
@@ -52,6 +62,8 @@ const DRAG_HOLD := 0.2
 const DRAG_SLOP := 3.0
 ## Share of the build price paid back when a piece is sold.
 const SELL_REFUND := 0.33
+## Grid (px) a moved prop's origin snaps to.
+const PROP_SNAP := 4.0
 const CELL := Room.CELL
 
 ## Node name stem for each kind ("Counter4", "Cauldron2"...).
@@ -101,6 +113,15 @@ var _drag_from := Vector2.ZERO
 var _press_node: Node2D
 var _press_pos := Vector2.ZERO
 var _press_time := 0.0
+## A ghost (pending index) being dragged to another cell, and the cell
+## it started on; or -2 while a press on open ground may drag a new ghost.
+var _ghost_drag := -1
+var _ghost_drag_from := Vector2i.ZERO
+## Moving a Prop: where its origin would go, the props riding on it, and
+## the offset from the mouse to its origin.
+var _prop_origin := Vector2.ZERO
+var _riders: Array[Prop] = []
+var _grab_offset := Vector2.ZERO
 ## The Sell button over a clicked piece, and that piece.
 var _sell_popup: Node2D
 var _sell_node: Node2D
@@ -216,6 +237,7 @@ func confirm() -> void:
 
 
 func _end() -> void:
+	_ghost_drag = -1
 	_clear_pending()
 	_kind = ""
 	_ghost.visible = false
@@ -272,7 +294,9 @@ func _process(delta: float) -> void:
 	if not _can_afford_another():
 		_hint.text = "Not enough gold for another - Enter: confirm   Esc: cancel"
 	else:
-		_hint.text = "Click: place   Click a ghost / right click: remove   Enter: confirm"
+		_hint.text = "Click or drag: place   Drag a ghost: move   Click a ghost / right click: remove   Enter: confirm"
+		if _ghost_drag >= 0:
+			_hint.text = "Let go to move the ghost here"
 		if _kind == "customer_counter":
 			_hint.text += "   R: turn"
 
@@ -281,7 +305,7 @@ func _process(delta: float) -> void:
 func _aim(point: Vector2) -> void:
 	var size: Vector2i = _kinds[_kind].size
 	_cell = _room.cell_of(point - Vector2(size - Vector2i.ONE) * CELL / 2.0)
-	_valid = _can_place(_cell) and _can_afford_another()
+	_valid = _can_place(_cell) and (_can_afford_another() or _ghost_drag >= 0)
 	var rect := _footprint_rect(_cell)
 	_ghost.visible = true
 	_ghost.flip_h = _flip and _kind == "customer_counter"
@@ -289,6 +313,8 @@ func _aim(point: Vector2) -> void:
 	var tex_size := _ghost.texture.get_size()
 	# Bottom-aligned and centred on the footprint (tall art rises above it).
 	_ghost.global_position = Vector2(rect.get_center().x - tex_size.x / 2.0, rect.end.y - tex_size.y).round()
+	if _ghost_drag >= 0 and _ghost_drag < _pending_sprites.size():
+		_pending_sprites[_ghost_drag].visible = false
 	queue_redraw()
 
 
@@ -299,8 +325,17 @@ func _can_afford_another() -> bool:
 func _draw() -> void:
 	if not is_active() and _drag_node == null:
 		return
+	if _kind == "prop":
+		var prop_rect := _prop_rect(_drag_node as Prop, _prop_origin)
+		var prop_color := VALID_COLOR if _valid else INVALID_COLOR
+		draw_rect(prop_rect, Color(prop_color, 0.25))
+		draw_rect(prop_rect, prop_color, false, 1.0)
+		return
 	if _pending_room:
-		for cell in _pending:
+		for i in _pending.size():
+			if i == _ghost_drag:
+				continue
+			var cell := _pending[i]
 			var r := Rect2(_pending_room.cell_position(cell), Vector2(_kinds[_kind].size) * CELL)
 			draw_rect(r, Color(PENDING_COLOR, 0.2))
 			draw_rect(r, PENDING_COLOR, false, 1.0)
@@ -319,25 +354,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_active():
 		return
 	var click := event as InputEventMouseButton
+	if click and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed and _ghost_drag != -1:
+		get_viewport().set_input_as_handled()
+		_release_ghost((make_input_local(click) as InputEventMouseButton).position)
+		return
 	if click and click.pressed and (click.button_index == MOUSE_BUTTON_LEFT or click.button_index == MOUSE_BUTTON_RIGHT):
 		get_viewport().set_input_as_handled()
 		if _room == null:
 			return
 		var point := (make_input_local(click) as InputEventMouseButton).position
 		var under := _pending_at(_room.cell_of(point))
-		if under >= 0:
+		if click.button_index == MOUSE_BUTTON_LEFT:
+			# Placed on release, so the ghost can be dragged to its cell first.
+			_ghost_drag = under if under >= 0 else -2
+			if under >= 0:
+				_ghost_drag_from = _pending[under]
+				_aim(point)
+		elif under >= 0:
 			_remove_pending(under)
-		elif click.button_index == MOUSE_BUTTON_RIGHT:
-			if not _pending.is_empty():
-				_remove_pending(_pending.size() - 1)
-		else:
-			_aim(point)
-			if _valid:
-				_add_pending(_cell)
-			elif not _can_afford_another():
-				print("Not enough gold for another %s" % _kinds[_kind].label)
-			else:
-				print("Can't place the %s there" % _kinds[_kind].label)
+		elif not _pending.is_empty():
+			_remove_pending(_pending.size() - 1)
 		return
 	var key := event as InputEventKey
 	if _rotate_key(event):
@@ -348,6 +384,49 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		cancel()
+
+
+## Lets go of a press in placement mode: drops a new ghost where the mouse
+## is, or moves the dragged ghost there (a ghost clicked without moving is
+## taken back).
+func _release_ghost(point: Vector2) -> void:
+	var index := _ghost_drag
+	if _room == null:
+		_ghost_drag = -1
+		return
+	_aim(point)
+	_ghost_drag = -1
+	if index >= 0:
+		if index >= _pending.size():
+			return
+		_pending_sprites[index].visible = true
+		if _cell == _ghost_drag_from:
+			_remove_pending(index)
+		elif _can_place_moving(index, _cell):
+			_pending[index] = _cell
+			_pending_sprites[index].global_position = _ghost.global_position
+			_pending_sprites[index].flip_h = _ghost.flip_h
+			print("Moved ghost %s #%d to %s" % [_kinds[_kind].label, index + 1, _cell])
+		else:
+			print("Can't move the %s ghost there" % _kinds[_kind].label)
+		_aim(point)
+		return
+	if _valid:
+		_add_pending(_cell)
+	elif not _can_afford_another():
+		print("Not enough gold for another %s" % _kinds[_kind].label)
+	else:
+		print("Can't place the %s there" % _kinds[_kind].label)
+
+
+## True if pending ghost `index` may move to a cell (its own old cells
+## don't count against it).
+func _can_place_moving(index: int, cell: Vector2i) -> bool:
+	var saved := _ghost_drag
+	_ghost_drag = index
+	var ok := _can_place(cell)
+	_ghost_drag = saved
+	return ok
 
 
 ## R while placing or moving a counter turns it round. True if used.
@@ -389,7 +468,7 @@ func _pending_at(cell: Vector2i) -> int:
 	if _pending_room != _room:
 		return -1
 	for i in _pending.size():
-		if cell in _footprint_cells(_pending[i]):
+		if i != _ghost_drag and cell in _footprint_cells(_pending[i]):
 			return i
 	return -1
 
@@ -425,8 +504,10 @@ func _remove_pending(index: int) -> void:
 func _pending_cells() -> Dictionary:
 	var cells := {}
 	if _pending_room == _room:
-		for cell in _pending:
-			for c in _footprint_cells(cell):
+		for i in _pending.size():
+			if i == _ghost_drag:
+				continue
+			for c in _footprint_cells(_pending[i]):
 				cells[c] = true
 	return cells
 
@@ -525,7 +606,8 @@ func _can_place(cell: Vector2i) -> bool:
 	var spots := _working_spots()
 	if _pending_room == _room:
 		for i in _pending.size():
-			spots.append_array(_access_points(_pending[i], _pending_sprites[i].flip_h))
+			if i != _ghost_drag:
+				spots.append_array(_access_points(_pending[i], _pending_sprites[i].flip_h))
 	for point in spots:
 		if taken.has(_room.cell_of(point)):
 			return false  # on someone's working spot
@@ -700,7 +782,7 @@ func _movable_at(point: Vector2) -> Node2D:
 		rect = rect.grow_individual(0, 14 if not node is Station else 4, 0, 0)
 		if rect.has_point(point):
 			return node
-	return null
+	return _prop_at(point, here)
 
 
 ## Mouse handling for picking up / dropping furniture; true if used.
@@ -710,8 +792,8 @@ func _drag_input(event: InputEvent) -> bool:
 		var point := (make_input_local(click) as InputEventMouseButton).position
 		if click.button_index == MOUSE_BUTTON_LEFT and click.pressed and _drag_node == null:
 			hide_sell_button()
-			if _character_at(point):
-				return false  # workers and customers have their own click menus
+			if _character_at(point) or _pigeon_at(point):
+				return false  # workers and customers have their own click menus; pigeons flutter
 			var node := _movable_at(point)
 			if node == null:
 				return false
@@ -725,7 +807,9 @@ func _drag_input(event: InputEvent) -> bool:
 			_press_node = null
 			if clicked_node and _drag_node == null:
 				get_viewport().set_input_as_handled()
-				if clicked_node is Station:
+				if clicked_node is Prop:
+					pass  # decor has nothing to sell: only drag it
+				elif clicked_node is Station:
 					_open_station_book(clicked_node as Station)
 				else:
 					show_sell_button(clicked_node)
@@ -767,6 +851,9 @@ func _start_drag(node: Node2D) -> void:
 	_press_node = null
 	if not is_instance_valid(node) or _kind != "":
 		return
+	if node is Prop:
+		_start_prop_drag(node as Prop)
+		return
 	var kind := _kind_of(node)
 	if node is CustomerCounter and (node as CustomerCounter).queue_size() > 0:
 		print("Can't move %s - customers are lined up at it" % node.name)
@@ -795,11 +882,17 @@ func _process_drag() -> void:
 	if not is_instance_valid(_drag_node):
 		_end_drag(false)
 		return
+	if _drag_node is Prop:
+		_aim_prop(get_global_mouse_position())
+		return
 	_aim(get_global_mouse_position())
 
 
 ## Lets go: moves the piece to the aimed cell if it fits there.
 func _drop(point: Vector2) -> void:
+	if _drag_node is Prop:
+		_drop_prop(point)
+		return
 	_aim(point)
 	var node := _drag_node
 	var turned := node is CustomerCounter and (node as CustomerCounter).flipped != _flip
@@ -812,6 +905,9 @@ func _drop(point: Vector2) -> void:
 
 
 func _end_drag(move: bool, quiet := false) -> void:
+	if _drag_node is Prop:
+		_end_prop_drag(move, quiet)
+		return
 	var node := _drag_node
 	var room := _room
 	_drag_node = null
@@ -858,6 +954,197 @@ func _set_solid(node: Node2D, solid: bool) -> void:
 					_room.set_cell_solid(cells[0] + Vector2i(x, y), false)
 
 
+# --- Moving decor (Props) ----------------------------------------------------------
+
+## True for a prop that can be picked up: solid floor furniture in the
+## store (not wall decorations, nor things resting on another prop).
+func is_movable_prop(prop: Prop) -> bool:
+	if prop == null or prop.is_queued_for_deletion() or not prop.solid or prop.lift > 0.0 or prop.texture == null:
+		return false
+	var room := _room_of(prop)
+	return room != null and room.room_id == &"store"
+
+
+## The movable prop drawn under a (global) point in a room, front-most
+## (lowest on screen) first, or null.
+func _prop_at(point: Vector2, room: Room) -> Prop:
+	if room == null:
+		return null
+	var best: Prop = null
+	for node in room.find_children("*", "Prop", true, false):
+		var prop := node as Prop
+		if not is_movable_prop(prop):
+			continue
+		var size := prop.texture.get_size()
+		var art := Rect2(prop.global_position + Vector2(-floorf(size.x / 2.0), -size.y), size)
+		if art.has_point(point) and (best == null or prop.global_position.y > best.global_position.y):
+			best = prop
+	return best
+
+
+## A prop's floor footprint (global) if its origin were at `origin`.
+func _prop_rect(prop: Prop, origin: Vector2) -> Rect2:
+	if prop == null:
+		return Rect2()
+	return Rect2(origin - Vector2(prop.footprint.x / 2.0, prop.footprint.y), prop.footprint)
+
+
+func _start_prop_drag(prop: Prop) -> void:
+	_drag_node = prop
+	_drag_from = prop.global_position
+	_kind = "prop"
+	_price = 0
+	_room = _room_of(prop)
+	_grab_offset = prop.global_position - _press_pos
+	_prop_origin = prop.global_position
+	_riders.clear()
+	for node in _room.find_children("*", "Prop", true, false):
+		var other := node as Prop
+		if other != prop and other.lift > 0.0 and not other.solid \
+				and other.global_position.distance_to(prop.global_position) <= 2.0:
+			_riders.append(other)
+	_ghost.texture = prop.texture
+	_ghost.flip_h = false
+	prop.modulate = Color(1, 1, 1, 0.35)
+	for rider in _riders:
+		rider.modulate = Color(1, 1, 1, 0.35)
+	var shape := prop.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if shape:
+		shape.set_deferred("disabled", true)
+	_refresh_grid_later(_room, _prop_cells(prop, prop.global_position).grow(1))
+	_hint.visible = true
+	_hint.text = "Release to put the %s down   Right click / Esc: put it back" % _prop_label(prop)
+	print("Picked up %s" % prop.name)
+
+
+func _prop_label(prop: Prop) -> String:
+	return String(prop.name).rstrip("0123456789").capitalize()
+
+
+## The grid cells (Rect2i) a prop's footprint touches at an origin.
+func _prop_cells(prop: Prop, origin: Vector2) -> Rect2i:
+	var rect := _prop_rect(prop, origin)
+	var a := _room.cell_of(rect.position)
+	var b := _room.cell_of(rect.end - Vector2(0.01, 0.01))
+	return Rect2i(a, b - a + Vector2i.ONE)
+
+
+## Snaps the carried prop to the mouse and checks the spot.
+func _aim_prop(point: Vector2) -> void:
+	var prop := _drag_node as Prop
+	_prop_origin = (point + _grab_offset).snapped(Vector2(PROP_SNAP, PROP_SNAP))
+	_valid = _can_place_prop(prop, _prop_origin)
+	var size := prop.texture.get_size()
+	_ghost.visible = true
+	_ghost.modulate = VALID_COLOR if _valid else INVALID_COLOR
+	_ghost.global_position = _prop_origin + Vector2(-floorf(size.x / 2.0), -size.y)
+	queue_redraw()
+
+
+## A prop can stand where its footprint is on the shop floor, clear of
+## walls, furniture and stations, off everyone's working spots and the
+## player, and leaves every working spot reachable.
+func can_place_prop(prop: Prop, origin: Vector2) -> bool:
+	var saved_room := _room
+	_room = _room_of(prop)
+	var ok := _can_place_prop(prop, origin)
+	_room = saved_room
+	return ok
+
+
+func _can_place_prop(prop: Prop, origin: Vector2) -> bool:
+	var rect := _prop_rect(prop, origin)
+	if not _room.global_rect().encloses(rect):
+		return false
+	var cells := _prop_cells(prop, origin)
+	var stations := _station_cells()
+	for y in range(cells.position.y, cells.end.y):
+		for x in range(cells.position.x, cells.end.x):
+			var c := Vector2i(x, y)
+			if not _room.is_buildable(c) or stations.has(c):
+				return false
+	# Walls and other furniture (its own collider is off while carried).
+	var query := PhysicsShapeQueryParameters2D.new()
+	var box := RectangleShape2D.new()
+	box.size = rect.size - Vector2(0.5, 0.5)
+	query.shape = box
+	query.transform = Transform2D(0.0, rect.get_center())
+	query.collision_mask = Room.SOLID_MASK
+	query.exclude = [prop.get_rid()]
+	if not get_world_2d().direct_space_state.intersect_shape(query, 1).is_empty():
+		return false
+	var spots := _working_spots()
+	for point in spots:
+		if _body_rect(point).intersects(rect):
+			return false
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player and _body_rect(player.global_position).intersects(rect):
+		return false
+	# Mark the cells a walker could no longer stand in, and check the spots.
+	var blocked: Array[Vector2i] = []
+	for y in range(cells.position.y - 1, cells.end.y + 1):
+		for x in range(cells.position.x - 1, cells.end.x + 1):
+			var c := Vector2i(x, y)
+			if _room.is_cell_open(c) and _body_rect(_room.cell_position(c) + Room.WAYPOINT).intersects(rect):
+				blocked.append(c)
+	for c in blocked:
+		_room.set_cell_solid(c, true)
+	var start := _room.get_spawn_position(&"garden")
+	var ok := true
+	for point in spots:
+		if not _room.is_reachable(start, point):
+			ok = false
+			break
+	for c in blocked:
+		_room.set_cell_solid(c, false)
+	return ok
+
+
+## A walker's collision box (global) with its feet at a point.
+func _body_rect(feet: Vector2) -> Rect2:
+	return Rect2(feet - Vector2(Room.BODY_SIZE.x / 2.0, Room.BODY_SIZE.y), Room.BODY_SIZE)
+
+
+func _drop_prop(point: Vector2) -> void:
+	_aim_prop(point)
+	if _prop_origin.distance_to(_drag_from) < 1.0:
+		_end_prop_drag(false, true)
+		return
+	_end_prop_drag(_valid)
+
+
+func _end_prop_drag(move: bool, quiet := false) -> void:
+	var prop := _drag_node as Prop
+	var room := _room
+	_drag_node = null
+	_press_node = null
+	if is_instance_valid(prop):
+		var old_cells := _prop_cells(prop, _drag_from)
+		var target := _prop_origin if move else _drag_from
+		var delta := target - prop.global_position
+		prop.global_position = target
+		for rider in _riders:
+			if is_instance_valid(rider):
+				rider.global_position += delta
+				rider.modulate = Color.WHITE
+		prop.modulate = Color.WHITE
+		var shape := prop.get_node_or_null("CollisionShape2D") as CollisionShape2D
+		if shape:
+			shape.set_deferred("disabled", false)
+		if move:
+			print("Moved %s to %s" % [prop.name, room.to_local(target)])
+		elif not quiet:
+			print("Put %s back" % prop.name)
+		if room:
+			_refresh_grid_later(room, old_cells.grow(1))
+			_refresh_grid_later(room, _prop_cells(prop, prop.global_position).grow(1))
+	_riders.clear()
+	_kind = ""
+	_ghost.visible = false
+	_hint.visible = false
+	queue_redraw()
+
+
 # --- Selling -------------------------------------------------------------------------
 
 ## True if a worker or a waiting customer is under a (global) point.
@@ -867,6 +1154,14 @@ func _character_at(point: Vector2) -> bool:
 			var body := node as Node2D
 			if body and Rect2(body.global_position + Vector2(-8, -26), Vector2(16, 30)).has_point(point):
 				return true
+	return false
+
+
+## True if a pigeon is under a (global) point (it takes the click).
+func _pigeon_at(point: Vector2) -> bool:
+	for node in get_tree().get_nodes_in_group("pigeons"):
+		if (node as Pigeon).hit(point):
+			return true
 	return false
 
 

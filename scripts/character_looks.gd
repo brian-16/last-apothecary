@@ -9,6 +9,11 @@ extends RefCounted
 ## tool halves and mirrors into assets/characters/generated/. Only fully
 ## animated sets (a walk cycle as well as an idle) belong here.
 ##
+## The bigger roster (CharacterRoster, written by the same tool) adds
+## side-view looks that unlock as the shop's Stars rise: shoppers from 2 to
+## 5 stars, monsters past five (6), and the two war machines only at the
+## full seven. The looks above walk in from the start.
+##
 ## Every character (player, workers, customers) is drawn at CHARACTER_SCALE
 ## so they stand a little taller against the garden and shop art; apply()
 ## keeps their feet on the node's origin and head_raise() accounts for it. A customer gets a random look when it
@@ -93,7 +98,7 @@ static func half_width(look: StringName) -> float:
 	var frame := frames_for(look).get_frame_texture(&"idle_down", 0)
 	if frame:
 		width = frame.get_image().get_used_rect().size.x
-	var half := width * (SCALES.get(look, Vector2.ONE) as Vector2).x * CHARACTER_SCALE / 2.0
+	var half := width * _scale(look).x * CHARACTER_SCALE / 2.0
 	_half_widths[look] = half
 	return half
 
@@ -104,30 +109,81 @@ static func side_clearance(look: StringName, room: float) -> float:
 	return maxf(0.0, ceilf(half_width(look)) + 1.0 - room)
 
 
-static func random_look() -> StringName:
-	return FRAMES.keys().pick_random()
+## Every look there is (the starting set and the roster).
+static func all_looks() -> Array[StringName]:
+	var out: Array[StringName] = []
+	out.assign(FRAMES.keys() + CharacterRoster.FRAMES.keys())
+	return out
+
+
+## Stars the shop needs before a look walks in (1 for the starting set).
+static func min_stars(look: StringName) -> float:
+	return float(CharacterRoster.MIN_STARS.get(look, 1.0))
+
+
+## True if a look can walk in at these Stars. Stars are compared rounded
+## to a tenth, as the HUD shows them, so a 7-star shop keeps its top tier
+## through the odd 0.05 wobble.
+static func is_unlocked(look: StringName, stars: float) -> bool:
+	return snappedf(stars, 0.1) + 0.001 >= min_stars(look)
+
+
+## A random look for a walk-in at the given Stars. The highest tier
+## unlocked gets at least NEWEST_SHARE of the walk-ins (more if it's a big
+## tier), so a new tier shows up soon after the shop reaches it.
+const NEWEST_SHARE := 0.3
+
+static func random_look(stars := 1.0) -> StringName:
+	var top := 1.0
+	var pool: Array[StringName] = []
+	for look in all_looks():
+		if is_unlocked(look, stars):
+			pool.append(look)
+			top = maxf(top, min_stars(look))
+	var newest: Array[StringName] = []
+	var rest: Array[StringName] = []
+	for look in pool:
+		if min_stars(look) == top and top > 1.0:
+			newest.append(look)
+		else:
+			rest.append(look)
+	if newest.is_empty() or rest.is_empty():
+		return pool.pick_random()
+	var share := maxf(NEWEST_SHARE, float(newest.size()) / pool.size())
+	return newest.pick_random() if randf() < share else rest.pick_random()
 
 
 static func frames_for(look: StringName) -> SpriteFrames:
+	if CharacterRoster.FRAMES.has(look):
+		return CharacterRoster.FRAMES[look]
 	return FRAMES.get(look, FRAMES[WIZARD])
+
+
+static func _offset(look: StringName) -> Vector2:
+	return CharacterRoster.OFFSETS.get(look, OFFSETS.get(look, Vector2.ZERO))
+
+
+static func _scale(look: StringName) -> Vector2:
+	return CharacterRoster.SCALES.get(look, SCALES.get(look, Vector2.ONE))
 
 
 ## How many pixels taller than an unscaled wizard this look is drawn (to
 ## lift labels and bubbles over its head).
 static func head_raise(look: StringName) -> float:
-	return (BASE_HEIGHT + HEAD_RAISE.get(look, 0.0)) * CHARACTER_SCALE - BASE_HEIGHT
+	var raise: float = CharacterRoster.HEAD_RAISE.get(look, HEAD_RAISE.get(look, 0.0))
+	return (BASE_HEIGHT + raise) * CHARACTER_SCALE - BASE_HEIGHT
 
 
 static func display_name(look: StringName) -> String:
-	return NAMES.get(look, String(look).capitalize())
+	return CharacterRoster.NAMES.get(look, NAMES.get(look, String(look).capitalize()))
 
 
 ## Puts a look on an AnimatedSprite2D, keeping it playing.
 static func apply(sprite: AnimatedSprite2D, look: StringName) -> void:
 	var animation := sprite.animation
 	sprite.sprite_frames = frames_for(look)
-	sprite.offset = OFFSETS.get(look, Vector2.ZERO)
-	sprite.scale = SCALES.get(look, Vector2.ONE) * CHARACTER_SCALE
+	sprite.offset = _offset(look)
+	sprite.scale = _scale(look) * CHARACTER_SCALE
 	# Every look's feet sit SPRITE_LIFT px below the sprite's centre line
 	# (OFFSETS line them up); keep them on the node's origin when scaled.
 	sprite.position = Vector2(0, -SPRITE_LIFT * CHARACTER_SCALE)

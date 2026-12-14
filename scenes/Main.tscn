@@ -57,10 +57,10 @@ day_cycle = NodePath("../../DayCycle")
 [node name="RatingLabel" type="Label" parent="HUD"]
 offset_left = 84.0
 offset_top = 1.0
-offset_right = 210.0
+offset_right = 240.0
 offset_bottom = 15.0
 mouse_filter = 2
-text = "Stars: 3.00 | Rep: 0"
+text = "3.00 | Rep: 0/500"
 script = ExtResource("11_rating_label")
 
 [node name="InventoryLabel" type="Label" parent="HUD"]

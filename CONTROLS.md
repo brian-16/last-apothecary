@@ -14,6 +14,8 @@ The same list is printed to the Godot console when the game starts
 | Left click on a Cauldron / Seed Forge | Opens its book: queue a recipe, Auto on/off, post a worker there (< >), Sell |
 | Left click on other furniture | Pops a Sell button over it: sell it back for 33% of its price |
 | Left drag on furniture | Pick up a Cauldron, Seed Forge, Display Shelf, Counter or Harvest Basket and drop it somewhere else (right click / Esc puts it back; R turns a counter round) |
+| Left drag on store decor | Move a table, stool, plant, crate, barrel, cabinet or shelf around the shop floor (mugs on a table come with it; right click / Esc puts it back) |
+| Left click / hold on a pigeon | Shoo it off (it flutters away), or hold to pick it up and let go to set it loose |
 | Right click on a Customer Counter | Turn it round: customers line up on the other side (nobody may be in line) |
 | Esc | Pause menu: Settings (master volume, fullscreen) and Controls; pauses the game |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
@@ -50,7 +52,8 @@ While placing stations, plots or baskets from the Shop:
 
 | Key | Action |
 | --- | --- |
-| Left click | Drop a ghost there (green where it fits); place as many as you can afford |
+| Left click, or press and drag | Drop a ghost where you let go (green where it fits); place as many as you can afford |
+| Left drag a ghost | Move it to another cell before confirming (handy for lining up Garden Plots) |
 | Left click / right click on a ghost | Remove that ghost (right click elsewhere removes the last one) |
 | Enter, or the Confirm button | Pay for all the ghosts and build them |
 | Esc, or the Cancel button | Drop all the ghosts; nothing is paid |
