@@ -1,8 +1,8 @@
 class_name Ledger
 extends RefCounted
 ## Today's money, for the End of Day summary: what sales brought in, what
-## was spent on building, seeds and hiring, what selling furniture brought
-## back, and the wages paid at dusk.
+## was spent on building, seeds and hiring, what the merchant paid and
+## selling furniture brought back, and the wages paid at dusk.
 ## Reset at the start of each day (DayCycle). Static, so anything that moves
 ## gold just calls Ledger.record_*().
 
@@ -14,6 +14,7 @@ static var hire_spent := 0
 static var wages := 0
 static var wage_workers := 0
 static var refunds := 0
+static var merchant := 0
 
 
 static func reset() -> void:
@@ -25,6 +26,7 @@ static func reset() -> void:
 	wages = 0
 	wage_workers = 0
 	refunds = 0
+	merchant = 0
 
 
 static func record_sale(amount: int) -> void:
@@ -54,9 +56,14 @@ static func record_refund(amount: int) -> void:
 	refunds += amount
 
 
+## Gold from selling herbs and potions to the merchant (Book: Sell).
+static func record_merchant(amount: int) -> void:
+	merchant += amount
+
+
 static func spent() -> int:
 	return build_spent + seed_spent + hire_spent
 
 
 static func net() -> int:
-	return sales + refunds - spent() - wages
+	return sales + merchant + refunds - spent() - wages

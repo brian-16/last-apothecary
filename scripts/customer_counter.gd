@@ -13,10 +13,12 @@ extends StaticBody2D
 const QUEUE_LENGTH := 3
 ## Where the front customer stands, relative to the origin, and the step
 ## back to each next place in line.
-const FRONT_SPOT := Vector2(18, -6)
-const QUEUE_STEP := Vector2(18, 0)
+const FRONT_SPOT := Vector2(22, -6)
+const QUEUE_STEP := Vector2(19, 0)
 ## Where a worker stands to serve, relative to the origin.
-const STAFF_SPOT := Vector2(-17, -6)
+const STAFF_SPOT := Vector2(-22, -6)
+## Half the counter's width: stand spots leave (spot x - this) clear.
+const HALF_WIDTH := 8.0
 ## Footprint used for placement (one cell wide, two deep).
 const FOOTPRINT := Vector2(16, 32)
 
@@ -78,6 +80,17 @@ func spot_position(place: int) -> Vector2:
 ## Where a worker stands to serve (global).
 func staff_position() -> Vector2:
 	return global_position + STAFF_SPOT
+
+
+## spot_position() for a customer of this look: wide characters (an Orc,
+## an Elemental) stand a little further out so they don't overlap the bar.
+func spot_for(place: int, look: StringName) -> Vector2:
+	return spot_position(place) + Vector2(CharacterLooks.side_clearance(look, FRONT_SPOT.x - HALF_WIDTH), 0)
+
+
+## staff_position() for a worker of this look (see spot_for).
+func staff_spot_for(look: StringName) -> Vector2:
+	return staff_position() - Vector2(CharacterLooks.side_clearance(look, -STAFF_SPOT.x - HALF_WIDTH), 0)
 
 
 func _prune() -> void:

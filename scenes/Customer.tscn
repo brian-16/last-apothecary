@@ -4,7 +4,7 @@
 [ext_resource type="SpriteFrames" path="res://assets/characters/wizard_frames.tres" id="2_frames"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_body"]
-size = Vector2(12, 8)
+size = Vector2(14, 10)
 
 [node name="Customer" type="CharacterBody2D"]
 collision_layer = 8
@@ -19,7 +19,7 @@ animation = &"idle_down"
 autoplay = "idle_down"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, -4)
+position = Vector2(0, -5)
 shape = SubResource("RectangleShape2D_body")
 
 [node name="Bubble" type="Node2D" parent="."]

@@ -14,11 +14,12 @@ extends Node2D
 
 const CELL := 16
 ## Where in its cell a waypoint lies: centred across, 12 px down, so a
-## walker's 12x8 body (feet at the point) clears the cell's edges instead of
-## grazing the wall above and catching on its corners.
+## walker's 14x10 body (feet at the point) clears the cell's edges instead
+## of grazing the wall above and catching on its corners.
 const WAYPOINT := Vector2(8, 12)
-## A walker's body (12x8, its bottom at the feet).
-const BODY_SIZE := Vector2(12, 8)
+## A walker's body (its bottom at the feet): the collision box of the
+## player, workers and customers, sized for their CHARACTER_SCALE art.
+const BODY_SIZE := Vector2(14, 10)
 ## Collision layer of walls and furniture.
 const SOLID_MASK := 1
 

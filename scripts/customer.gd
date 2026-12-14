@@ -104,7 +104,7 @@ func _physics_process(delta: float) -> void:
 				_find_line()
 			elif place != _place:  # the line moved up
 				_place = place
-				_path = _route(counter.spot_position(_place))
+				_path = _route(counter.spot_for(_place, look))
 			if _follow_path():
 				_facing = "left"  # towards the counter
 		State.LEAVE:
@@ -243,7 +243,7 @@ func _find_line() -> void:
 		_wait_left = SPOT_RETRY
 		return
 	_place = counter.place_of(self)
-	_path = _route(counter.spot_position(_place))
+	_path = _route(counter.spot_for(_place, look))
 	if state != State.IN_LINE:
 		print("Customer in line at %s (place %d, price x%.2f, patience %.0fs)" % [
 			counter.name, _place + 1, price_multiplier, _patience_left])

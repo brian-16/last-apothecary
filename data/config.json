@@ -124,5 +124,9 @@
 	"seed_shop": {
 		"max_buy": 20,
 		"auto_buy_limit": 5
+	},
+	"merchant": {
+		"herb_price": 5,
+		"potion_share": 0.6
 	}
 }

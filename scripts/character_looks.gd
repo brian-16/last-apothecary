@@ -77,6 +77,32 @@ const SCALES := {
 	&"king_slime": Vector2(0.75, 0.75),
 }
 
+## Collision box shared by every character (Room.BODY_SIZE): its feet are
+## the node's origin, which is also its Y-sort origin, so a character
+## sorts by where it stands: behind furniture whose base is lower on the
+## screen, in front of furniture whose base is higher.
+
+static var _half_widths: Dictionary = {}  # look -> float
+
+
+## How far a look's art reaches either side of its feet (px, as drawn).
+static func half_width(look: StringName) -> float:
+	if _half_widths.has(look):
+		return _half_widths[look]
+	var width := 16.0
+	var frame := frames_for(look).get_frame_texture(&"idle_down", 0)
+	if frame:
+		width = frame.get_image().get_used_rect().size.x
+	var half := width * (SCALES.get(look, Vector2.ONE) as Vector2).x * CHARACTER_SCALE / 2.0
+	_half_widths[look] = half
+	return half
+
+
+## Extra distance a look must keep from something beside it, beyond the
+## `room` a stand spot already leaves, so its art doesn't overlap it.
+static func side_clearance(look: StringName, room: float) -> float:
+	return maxf(0.0, ceilf(half_width(look)) + 1.0 - room)
+
 
 static func random_look() -> StringName:
 	return FRAMES.keys().pick_random()

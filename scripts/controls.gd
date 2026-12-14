@@ -33,6 +33,7 @@ const EXTRAS: Array[Array] = [
 	["- / + (Shop seeds)", "Change how many seeds to buy, then click Buy"],
 	["Auto (Shop seeds)", "Auto-buy: restock that seed (up to its limit) whenever you run out"],
 	["Left click (Workers)", "Give that worker the clicked job, or Fire them"],
+	["Left click (Sell)", "Sell one herb or potion to the merchant, or All of that kind"],
 	["Left click (placing)", "Drop a ghost there (click a ghost to remove it)"],
 	["Right click (placing)", "Remove the ghost under the mouse (or the last one)"],
 	["Enter (placing)", "Confirm: pay for all the ghosts and build them"],

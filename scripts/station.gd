@@ -10,8 +10,8 @@ extends Area2D
 ## station (a Brewer at the Cauldron, a Fuser at the Seed Forge). With an
 ## assigned worker standing at the station, recipes started from the book
 ## go to the worker, so the player can walk away while it runs; the worker
-## also starts recipes on its own (pick_auto_recipe) whenever the station
-## is idle.
+## also starts recipes on its own whenever the station is idle, choosing
+## what the shop needs most (pick_auto_recipe).
 ##
 ## Cancellation Rule (design doc §2): the job needs its occupant for the full
 ## duration. If the occupant is off the station for longer than
@@ -126,23 +126,56 @@ func start_recipe(recipe: Dictionary, occupant: Node2D) -> bool:
 	return true
 
 
-## The recipe a worker should start on its own: of the recipes whose
-## ingredients are in stock, the one whose product is scarcest in the
-## Inventory (potions there are the Display Shelf's stock), earliest in the
-## book on ties. {} if none.
+## The recipe a worker should start on its own, from those whose
+## ingredients are in stock (empty if none), by what the shop needs:
+##  - Potions (Cauldron): first a potion the display tables are out of or
+##    low on (fewer than LOW_STOCK, counting ones waiting for a table) that
+##    a table has room for, the dearest first, the scarcest on a tie. Next
+##    the dearest potion a table has room for. A potion no table can take
+##    only as a last resort (its worker would hold it until a slot frees).
+##  - Seeds (Seed Forge): the seed you have fewest of (one you're out of
+##    first), the dearest on a tie.
+## So Basic Sludge and Mint Seeds, the cheapest, are only made when they
+## are what's missing or nothing better can be made.
 func pick_auto_recipe() -> Dictionary:
 	var best: Dictionary = {}
-	var best_stock := 0
+	var best_score := -INF
 	for recipe: Dictionary in recipes:
 		if not Inventory.has_all(recipe.get("inputs", {})):
 			continue
-		var stock := 0
-		for item: String in recipe.get("outputs", {}):
-			stock += Inventory.count(item)
-		if best.is_empty() or stock < best_stock:
+		var score := _demand_score(recipe)
+		if best.is_empty() or score > best_score:
 			best = recipe
-			best_stock = stock
+			best_score = score
 	return best
+
+
+## Potions on display (or queued for a table) below this count are "low".
+const LOW_STOCK := 3
+
+
+## How much the shop wants a recipe's product right now (higher = sooner).
+## Tiers are 1000 apart; within a tier, dearer and scarcer score higher.
+func _demand_score(recipe: Dictionary) -> float:
+	var outputs: Dictionary = recipe.get("outputs", {})
+	if outputs.is_empty():
+		return -INF
+	var id: String = outputs.keys()[0]
+	var price: float = float(Inventory.type_info(id).get("price", 0))
+	if not Inventory.is_potion(id):
+		var have := Inventory.count(id)
+		return (1000.0 if have == 0 else 0.0) - have * 10.0 + price / 100.0
+	var shelves := PotionDisplay.all(get_tree())
+	var stock := PotionDisplay.waiting.count(id)
+	var room := shelves.is_empty()  # with no tables, potions go to the Inventory
+	for shelf in shelves:
+		stock += shelf.count_of(id)
+		room = room or shelf.can_accept(id)
+	if not room:
+		return price  # last resort
+	if stock < LOW_STOCK:
+		return 2000.0 + price * 10.0 - stock
+	return 1000.0 + price - stock * 0.01
 
 
 func _process(delta: float) -> void:

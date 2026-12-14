@@ -155,14 +155,22 @@ func add_potion(id: String) -> bool:
 func take_potion() -> String:
 	if _stock.is_empty():
 		return ""
-	var index := randi() % _stock.size()
-	var id := _stock[index]
+	var id := _stock[randi() % _stock.size()]
+	take(id)
+	return id
+
+
+## Takes one potion of a kind off the table (false if it has none).
+func take(id: String) -> bool:
+	var index := _stock.rfind(id)
+	if index < 0:
+		return false
 	_stock.remove_at(index)
 	Inventory.remove_all({id: 1})
 	_rebuild()
 	if count_of(id) == 0:
 		_place_waiting.call_deferred()  # a slot just opened
-	return id
+	return true
 
 
 ## Puts queued potions on any table that has room now.

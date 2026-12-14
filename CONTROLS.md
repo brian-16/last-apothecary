@@ -38,6 +38,7 @@ tabs: Recipes, Shop, Seeds and Workers.
 | Auto-buy box (Shop seeds) | Whenever that seed runs out, buy that many again (gold permitting); auto-bought seeds show a * |
 | Left click on a job (Workers) | Reassign that worker: it finishes its current task, then heads to the new job |
 | Fire (Workers) | Let that worker go |
+| Left click (Sell tab) | Sell one herb (5g) or potion (60% of its price) to the merchant, or All of that kind |
 
 While placing stations, plots or baskets from the Shop:
 

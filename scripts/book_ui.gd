@@ -13,7 +13,7 @@ extends CanvasLayer
 ## it's already showing); Esc closes. At a station, E or Tab opens that
 ## station's recipes (Station calls open()).
 
-enum Tab { RECIPES, SHOP, SEEDS, WORKERS }
+enum Tab { RECIPES, SHOP, SEEDS, WORKERS, SELL }
 
 const SHEET := preload("res://assets/ui/RADL_Book.png")
 ## One frame of the sheet: closed, opening x2, open, page turn x3.
@@ -33,7 +33,9 @@ const BOOK_CENTRE_X := 90.5
 const LEFT_PAGE := Rect2(104, 29, 116, 196)
 const RIGHT_PAGE := Rect2(260, 29, 116, 196)
 const PAGE_SIZE := Vector2(116, 196)
-const TAB_SIZE := Vector2(62, 15)
+const TAB_SIZE := Vector2(52, 15)
+## Space between tabs.
+const TAB_GAP := 3.0
 const TAB_LEFT := 104.0
 const TAB_TOP := 3.0
 const TAB_KEYS: Array[StringName] = [&"open_book", &"build_menu", &"seed_inventory", &"worker_panel"]
@@ -58,7 +60,7 @@ func _ready() -> void:
 	add_to_group("book_ui")
 	layer = 7
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_tabs = [RecipesTab.new(), ShopTab.new(), SeedsTab.new(), WorkersTab.new()]
+	_tabs = [RecipesTab.new(), ShopTab.new(), SeedsTab.new(), WorkersTab.new(), SellTab.new()]
 	for t in _tabs:
 		t.book = self
 	_build()
@@ -88,7 +90,7 @@ func _build() -> void:
 	for i in _tabs.size():
 		var b := Button.new()
 		b.text = _tabs[i].title()
-		b.position = Vector2(TAB_LEFT + i * (TAB_SIZE.x + 6), TAB_TOP)
+		b.position = Vector2(TAB_LEFT + i * (TAB_SIZE.x + TAB_GAP), TAB_TOP)
 		b.size = TAB_SIZE
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 10)

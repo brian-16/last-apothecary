@@ -133,7 +133,7 @@ var _store: Room
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _label: Label = $AssignmentLabel
-@onready var _bubble: ItemBubble = $ItemBubble
+@onready var _bubble: ActionBubble = $ItemBubble
 
 
 func _ready() -> void:
@@ -150,7 +150,7 @@ func _ready() -> void:
 	_serve_after_wait = Config.get_value("worker.serve_after_wait", 3.0)
 	CharacterLooks.apply(_sprite, look)
 	_label.position.y -= CharacterLooks.head_raise(look)
-	_bubble.position.y -= CharacterLooks.head_raise(look)
+	_bubble.set_base_y(_bubble.position.y - CharacterLooks.head_raise(look))
 	_find_rooms()
 	_apply_trait()
 	_update_label()
@@ -213,7 +213,7 @@ func on_furniture_moved(node: Node2D) -> void:
 	elif node == _shelf and walking:
 		_walk(_route(_shelf.stand_position()), _arrive_state)
 	elif node is CustomerCounter and _customer and _customer.counter == node and walking:
-		_walk(_route(_customer.counter.staff_position()), _arrive_state)
+		_walk(_route(_customer.counter.staff_spot_for(look)), _arrive_state)
 
 
 ## A piece of furniture was sold: drop anything that depended on it.
@@ -340,6 +340,7 @@ func _walk(path: Array[Vector2], arrive_state: State) -> void:
 	_stuck_time = 0.0
 	velocity = Vector2.ZERO
 	state = State.TRAVEL
+	_update_action_bubble()
 
 
 ## Walks to this room's door to room, then steps through it.
@@ -355,6 +356,7 @@ func _travel_to_room(room: Room) -> void:
 	_next_room = room
 	_stuck_time = 0.0
 	state = State.TRAVEL
+	_update_action_bubble()
 
 
 func _change_room(room: Room) -> void:
@@ -520,11 +522,14 @@ func _enter_state(new_state: State) -> void:
 		State.STOCK_SHELF:
 			_wait_left = _stock_time
 			_facing = "up"
+	_update_action_bubble()
 
 
 # --- Garden ------------------------------------------------------------------------
 
 ## Takes the best free job (harvest beats planting), or wanders.
+
+
 func _choose_task() -> void:
 	if assignment != Assignment.GARDEN:  # reassigned while busy
 		_resume()
@@ -689,7 +694,7 @@ func _drop_potions() -> void:
 	for id in _potions:
 		PotionDisplay.stock_anywhere(get_tree(), id)
 	_potions.clear()
-	_bubble.hide_item()
+	_bubble.clear()
 
 
 ## Puts the potions in hand on the shelf (a shelf's potions are counted in
@@ -713,10 +718,32 @@ func _stock_shelf() -> void:
 
 func _show_carried() -> void:
 	if _potions.is_empty():
-		_bubble.hide_item()
+		_bubble.clear()
 		return
-	var icon_path: String = Inventory.type_info(_potions[0]).get("icon", "")
-	_bubble.show_item(load(icon_path) as Texture2D if icon_path != "" else null, _potions.size())
+	_bubble.show_carried("potion", _icon_of(_potions[0]), _potions.size())
+
+
+## Gardener action bubbles (ActionBubble): the seed while planting, a
+## sickle while harvesting, the herb while carrying it to the basket;
+## gone once the herb is in the basket or the worker moves on.
+func _update_action_bubble() -> void:
+	match state:
+		State.PLANT:
+			var seed_id: String = _plot.reserved_seed if is_instance_valid(_plot) else ""
+			_bubble.show_action("plant", _icon_of(seed_id) if seed_id != "" else null)
+		State.HARVEST:
+			_bubble.show_action("harvest", ActionBubble.SICKLE)
+		State.WALK_TO_BASKET, State.WAIT_BASKET:
+			_bubble.show_carried("herb", _icon_of(_carrying), _herbs_per_trip)
+		_:
+			if _bubble.action in ["plant", "harvest", "herb"]:
+				_bubble.clear()
+
+
+## An item's icon (data/recipes.json), or null.
+static func _icon_of(id: String) -> Texture2D:
+	var path: String = Inventory.type_info(id).get("icon", "")
+	return load(path) as Texture2D if path != "" else null
 
 
 ## Short description of what the worker is doing (Worker panel).
@@ -845,7 +872,7 @@ func _try_serve(min_wait: float, near := 0.0) -> bool:
 			continue
 		if customer.waited_time() < min_wait:
 			continue
-		if near > 0.0 and global_position.distance_to(customer.counter.staff_position()) > near:
+		if near > 0.0 and global_position.distance_to(customer.counter.staff_spot_for(look)) > near:
 			continue
 		if best == null or customer.waited_time() > best.waited_time():
 			best = customer
@@ -864,7 +891,7 @@ func _start_serving(customer: Customer) -> void:
 	_serve_claims[customer] = self
 	if not _potions.is_empty():
 		print("%s takes a potion in hand to a customer at %s" % [_who(), customer.counter.name])
-		_walk(_route(customer.counter.staff_position()), State.SERVING)
+		_walk(_route(customer.counter.staff_spot_for(look)), State.SERVING)
 		return
 	_shelf = PotionDisplay.nearest_stocked(get_tree(), global_position)
 	print("%s fetches a potion for a customer at %s" % [_who(), customer.counter.name])
@@ -888,7 +915,7 @@ func _take_potion() -> void:
 	_potions.append(id)
 	_show_carried()
 	print("%s took a %s from the shelf" % [_who(), Inventory.display_name(id)])
-	_walk(_route(_customer.counter.staff_position()), State.SERVING)
+	_walk(_route(_customer.counter.staff_spot_for(look)), State.SERVING)
 
 
 ## Hands the customer the potion in hand (CounterService.sell).
