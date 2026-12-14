@@ -37,10 +37,9 @@ extends CharacterBody2D
 ## Serving: a customer at the front of a line goes to a Server first; a
 ## free Server takes them at once. Only when no Server is free (all busy
 ## serving, or none hired) do others step in, once the customer has
-## waited worker.serve_after_wait seconds unclaimed: a Brewer/Fuser idle at
-## its station or holding potions, a worker carrying potions or walking by
-## within HELP_RANGE of the counter, or an idle Gardener, who comes in
-## from the garden to do it and then goes back.
+## waited worker.serve_after_wait seconds unclaimed: a Brewer or Fuser
+## idle at its station, holding potions, carrying potions to a table or
+## walking by within HELP_RANGE of the counter. Gardeners never serve.
 ## Moving furniture (Placement) re-routes whoever was walking to it or
 ## working at it (on_furniture_moved); selling it sends them elsewhere
 ## (on_furniture_removed). fire() lets a worker go. The worker
@@ -363,9 +362,6 @@ func _change_room(room: Room) -> void:
 	reparent(room)
 	global_position = room.get_spawn_position(from)
 	_next_room = null
-	if room == _store and _customer_in_line():
-		_start_serving(_customer)  # came in from the garden to serve
-		return
 	_resume()
 
 
@@ -382,15 +378,11 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.IDLE:
 			_wait_left -= delta
-			if _try_help_from_garden():
-				return
 			if _has_job():
 				_choose_task()
 			elif _wait_left <= 0.0:
 				_enter_state(State.WANDER)
 		State.WANDER:
-			if _try_help_from_garden():
-				return
 			if _has_job():
 				_choose_task()
 			elif _follow_path():
@@ -802,6 +794,8 @@ func _on_call(delta: float) -> void:
 func _try_help_serve() -> bool:
 	if get_parent() != _store or occupied_station != null or _customer != null:
 		return false
+	if assignment == Assignment.GARDEN:
+		return false  # Gardeners stick to the garden
 	if assignment != Assignment.SERVER and Worker.server_free(get_tree()):
 		return false  # a Server will take them
 	match state:
@@ -832,33 +826,6 @@ static func server_free(tree: SceneTree) -> bool:
 		if w.state == State.ON_CALL or (w.state == State.TRAVEL and w._next_room == null
 				and w._arrive_state == State.ON_CALL):
 			return true
-	return false
-
-
-## An idle Gardener steps in when a customer has waited serve_after_wait
-## seconds with no Server free and nobody coming: it claims them, walks to
-## the store and serves them (_change_room), then goes back to the garden.
-func _try_help_from_garden() -> bool:
-	if assignment != Assignment.GARDEN or get_parent() != _garden or _customer != null \
-			or not _potions.is_empty() or Worker.server_free(get_tree()):
-		return false
-	if PotionDisplay.nearest_stocked(get_tree(), global_position) == null:
-		return false
-	var service := get_tree().get_first_node_in_group("counter_service") as CounterService
-	if service == null:
-		return false
-	for customer in service.waiting_customers():
-		var holder: Variant = _serve_claims.get(customer)
-		if holder != null and is_instance_valid(holder):
-			continue
-		if customer.waited_time() < _serve_after_wait:
-			continue
-		_release_plot()
-		_customer = customer
-		_serve_claims[customer] = self
-		print("%s comes in from the garden to serve a customer at %s" % [_who(), customer.counter.name])
-		_travel_to_room(_store)
-		return true
 	return false
 
 
