@@ -182,6 +182,7 @@ ROSTER = {
     # General pool, unlocking as the Stars rise.
     "frog": ("Frog", 2.0, (C + "Frog Sprite Sheet.png", 32, 32, 0, 5), (C + "Frog Sprite Sheet.png", 32, 32, 1, 6), True, 8, 10),
     "adventurer": ("Adventurer", 2.0, (C + "Adventurer Sprite Sheet v1.5.png", 32, 32, 0, 13), (C + "Adventurer Sprite Sheet v1.5.png", 32, 32, 1, 8), True, 8, 10),
+    "adventurer_naked": ("Adventurer", 2.0, (C + "Adventurer - Naked Sprite Sheet.png", 32, 32, 0, 13), (C + "Adventurer - Naked Sprite Sheet.png", 32, 32, 1, 8), True, 8, 10),
     "kobold_priest": ("Kobold Priest", 2.0, (C + "Kobold Priest Sprite Sheet.png", 32, 32, 0, 4), (C + "Kobold Priest Sprite Sheet.png", 32, 32, 1, 8), True, 6, 10),
     "adventurer_f": ("Adventurer", 3.0, (C + "Adventurer Female Sprite Sheet (1).png", 32, 32, 0, 6), (C + "Adventurer Female Sprite Sheet (1).png", 32, 32, 1, 8), True, 8, 10),
     "ratfolk_mage": ("Ratfolk Mage", 3.0, (C + "Ratfolk Mage Sprite Sheet.png", 32, 32, 0, 8), (C + "Ratfolk Mage Sprite Sheet.png", 32, 32, 1, 8), True, 8, 10),

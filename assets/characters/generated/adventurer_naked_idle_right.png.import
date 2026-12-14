@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bd0x7mjhsg1cr"
-path="res://.godot/imported/Idle5.png-3b7fcca41f449873b5b608be225e013d.ctex"
+uid="uid://b5nyjki8q8hsf"
+path="res://.godot/imported/adventurer_naked_idle_right.png-f9d7721fe2087c197b97a23d8d349cc4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/Sprites/Eleonore/Idle/Idle5.png"
-dest_files=["res://.godot/imported/Idle5.png-3b7fcca41f449873b5b608be225e013d.ctex"]
+source_file="res://assets/characters/generated/adventurer_naked_idle_right.png"
+dest_files=["res://.godot/imported/adventurer_naked_idle_right.png-f9d7721fe2087c197b97a23d8d349cc4.ctex"]
 
 [params]
 

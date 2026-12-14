@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://de372lol25jhg"
-path="res://.godot/imported/Idle4.png-5cd20104e83f4ffcc951908ec22e3bda.ctex"
+uid="uid://dkc36b7jg6jlg"
+path="res://.godot/imported/adventurer_naked_walk_left.png-7ac7d49a5f0c85ba58fd777baa77e4b5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/characters/Sprites/Joanna/Idle/Idle4.png"
-dest_files=["res://.godot/imported/Idle4.png-5cd20104e83f4ffcc951908ec22e3bda.ctex"]
+source_file="res://assets/characters/generated/adventurer_naked_walk_left.png"
+dest_files=["res://.godot/imported/adventurer_naked_walk_left.png-7ac7d49a5f0c85ba58fd777baa77e4b5.ctex"]
 
 [params]
 

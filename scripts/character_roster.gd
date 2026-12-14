@@ -6,6 +6,7 @@ extends RefCounted
 const FRAMES := {
 	&"frog": preload("res://assets/characters/frog_frames.tres"),
 	&"adventurer": preload("res://assets/characters/adventurer_frames.tres"),
+	&"adventurer_naked": preload("res://assets/characters/adventurer_naked_frames.tres"),
 	&"kobold_priest": preload("res://assets/characters/kobold_priest_frames.tres"),
 	&"adventurer_f": preload("res://assets/characters/adventurer_f_frames.tres"),
 	&"ratfolk_mage": preload("res://assets/characters/ratfolk_mage_frames.tres"),
@@ -37,6 +38,7 @@ const FRAMES := {
 const NAMES := {
 	&"frog": "Frog",
 	&"adventurer": "Adventurer",
+	&"adventurer_naked": "Adventurer",
 	&"kobold_priest": "Kobold Priest",
 	&"adventurer_f": "Adventurer",
 	&"ratfolk_mage": "Ratfolk Mage",
@@ -69,6 +71,7 @@ const NAMES := {
 const MIN_STARS := {
 	&"frog": 2.0,
 	&"adventurer": 2.0,
+	&"adventurer_naked": 2.0,
 	&"kobold_priest": 2.0,
 	&"adventurer_f": 3.0,
 	&"ratfolk_mage": 3.0,
@@ -100,6 +103,7 @@ const MIN_STARS := {
 const OFFSETS := {
 	&"frog": Vector2(0, 1),
 	&"adventurer": Vector2(0, -3),
+	&"adventurer_naked": Vector2(0, -3),
 	&"kobold_priest": Vector2(0, -3),
 	&"adventurer_f": Vector2(0, -4),
 	&"ratfolk_mage": Vector2(0, -2),
@@ -131,6 +135,7 @@ const OFFSETS := {
 const SCALES := {
 	&"frog": Vector2(1.0, 1.0),
 	&"adventurer": Vector2(1.0, 1.0),
+	&"adventurer_naked": Vector2(1.0, 1.0),
 	&"kobold_priest": Vector2(1.0, 1.0),
 	&"adventurer_f": Vector2(1.0, 1.0),
 	&"ratfolk_mage": Vector2(1.0, 1.0),
@@ -162,6 +167,7 @@ const SCALES := {
 const HEAD_RAISE := {
 	&"frog": 0.0,
 	&"adventurer": 1.0,
+	&"adventurer_naked": 1.0,
 	&"kobold_priest": 0.0,
 	&"adventurer_f": 1.0,
 	&"ratfolk_mage": 0.0,
