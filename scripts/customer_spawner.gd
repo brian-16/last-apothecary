@@ -1,9 +1,12 @@
 class_name CustomerSpawner
 extends Node2D
 ## Spawns walk-in customers at the top of the sidewalk, each wearing a
-## random character look (Wizard, Knight, Rogue or Monster). Interval follows
-## design doc §5: spawn_base_interval x (6 - stars) / 2 (8s base: 4s at
-## 5 stars, 12s at 3 stars, 20s at 1 star). Applies walkout penalties:
+## random character look (CharacterLooks). The time between walk-ins falls
+## steeply as the shop's Stars rise (current_interval): from
+## customers.spawn_interval_one_star (20s) at 1 star along a curve to
+## customers.spawn_interval_five_stars (1.5s) at 5: about 13s at 3 stars,
+## 7.6s at 4. From 4 stars up some walk-ins also bring a friend (up to
+## customers.rush_chance at 5 stars), so a 5-star shop gets real rushes. Applies walkout penalties:
 ## always for impatient customers; for a closed door only if it was closed
 ## manually (the scheduled day-end close carries no penalty, §4).
 ## Child markers give the customers' route: DoorFront (on the sidewalk,
@@ -22,7 +25,10 @@ var spawning_enabled := true:
 		spawning_enabled = value
 		_elapsed = 0.0
 
-var _base_interval: float
+var _slowest: float
+var _fastest: float
+var _curve: float
+var _rush_chance: float
 var _elapsed := 0.0
 
 @onready var _door_front: Marker2D = $DoorFront
@@ -31,7 +37,10 @@ var _elapsed := 0.0
 
 
 func _ready() -> void:
-	_base_interval = Config.get_value("customers.spawn_base_interval", 8.0)
+	_slowest = Config.get_value("customers.spawn_interval_one_star", 20.0)
+	_fastest = Config.get_value("customers.spawn_interval_five_stars", 1.5)
+	_curve = Config.get_value("customers.spawn_curve", 1.4)
+	_rush_chance = Config.get_value("customers.rush_chance", 0.35)
 
 
 func _process(delta: float) -> void:
@@ -42,10 +51,25 @@ func _process(delta: float) -> void:
 	if _elapsed >= interval:
 		_elapsed -= interval
 		spawn_customer()
+		if randf() < rush_chance():
+			_spawn_friend.call_deferred()
 
 
+## Seconds between walk-ins at the current Stars (1..5).
 func current_interval() -> float:
-	return _base_interval * (6.0 - Rating.stars) / 2.0
+	var t := clampf((Rating.stars - 1.0) / 4.0, 0.0, 1.0)
+	return lerpf(_slowest, _fastest, pow(t, _curve))
+
+
+## Chance a walk-in brings a friend: none below 4 stars, rush_chance at 5.
+func rush_chance() -> float:
+	return clampf(Rating.stars - 4.0, 0.0, 1.0) * _rush_chance
+
+
+func _spawn_friend() -> void:
+	await get_tree().create_timer(0.6, false).timeout
+	if spawning_enabled:
+		spawn_customer()
 
 
 func spawn_customer() -> Customer:

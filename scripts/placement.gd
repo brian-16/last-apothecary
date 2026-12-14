@@ -24,7 +24,14 @@ extends Node2D
 ## ghost follows the mouse and letting go puts it down there if it fits
 ## (same rules as placing a new one, ignoring its own old spot), or back
 ## where it was if not. Right click or Esc while dragging puts it back. A
-## counter with customers in line, or a station mid-brew, can't be moved.
+## counter with customers in line, or a station the player is using, can't
+## be moved; a worker's station can (the job keeps going while the worker
+## walks over), and whoever uses the piece is re-routed to its new spot
+## (Worker.on_furniture_moved).
+##
+## Selling: a quick click (no drag) on a piece pops a "Sell +Ng" button
+## over it: SELL_REFUND of its build price comes back. Its potions move to
+## other tables, its job is cancelled, and its workers find something else.
 
 const VALID_COLOR := Color(0.35, 1.0, 0.4, 0.55)
 const INVALID_COLOR := Color(1.0, 0.3, 0.25, 0.55)
@@ -37,6 +44,8 @@ const BASKET_SCENE := preload("res://scenes/HarvestBasket.tscn")
 ## the mouse a few px picks it up at once).
 const DRAG_HOLD := 0.2
 const DRAG_SLOP := 3.0
+## Share of the build price paid back when a piece is sold.
+const SELL_REFUND := 0.33
 const CELL := Room.CELL
 
 ## Node name stem for each kind ("Counter4", "Cauldron2"...).
@@ -83,6 +92,9 @@ var _drag_from := Vector2.ZERO
 var _press_node: Node2D
 var _press_pos := Vector2.ZERO
 var _press_time := 0.0
+## The Sell button over a clicked piece, and that piece.
+var _sell_popup: Node2D
+var _sell_node: Node2D
 
 
 func _ready() -> void:
@@ -635,6 +647,9 @@ func _drag_input(event: InputEvent) -> bool:
 	if click:
 		var point := (make_input_local(click) as InputEventMouseButton).position
 		if click.button_index == MOUSE_BUTTON_LEFT and click.pressed and _drag_node == null:
+			hide_sell_button()
+			if _character_at(point):
+				return false  # workers and customers have their own click menus
 			var node := _movable_at(point)
 			if node == null:
 				return false
@@ -644,7 +659,12 @@ func _drag_input(event: InputEvent) -> bool:
 			_press_time = 0.0
 			return true
 		if click.button_index == MOUSE_BUTTON_LEFT and not click.pressed:
+			var clicked_node := _press_node
 			_press_node = null
+			if clicked_node and _drag_node == null:
+				get_viewport().set_input_as_handled()
+				show_sell_button(clicked_node)
+				return true
 			if _drag_node:
 				get_viewport().set_input_as_handled()
 				_drop(point)
@@ -677,8 +697,9 @@ func _start_drag(node: Node2D) -> void:
 	if node is CustomerCounter and (node as CustomerCounter).queue_size() > 0:
 		print("Can't move %s - customers are lined up at it" % node.name)
 		return
-	if node is Station and (node as Station).is_busy():
-		print("Can't move %s while it's working" % node.name)
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if node is Station and player and player.occupied_station == node:
+		print("Can't move %s while you're using it" % node.name)
 		return
 	_drag_node = node
 	_drag_from = node.global_position
@@ -703,10 +724,16 @@ func _process_drag() -> void:
 ## Lets go: moves the piece to the aimed cell if it fits there.
 func _drop(point: Vector2) -> void:
 	_aim(point)
+	var node := _drag_node
+	if _origin(_cell).distance_to(_drag_from) < 1.0:
+		# Put straight back down where it was: that was a click, not a move.
+		_end_drag(false, true)
+		show_sell_button(node)
+		return
 	_end_drag(_valid)
 
 
-func _end_drag(move: bool) -> void:
+func _end_drag(move: bool, quiet := false) -> void:
 	var node := _drag_node
 	var room := _room
 	_drag_node = null
@@ -716,9 +743,14 @@ func _end_drag(move: bool) -> void:
 		if move:
 			node.global_position = _origin(_cell)
 			print("Moved %s to %s" % [node.name, room.to_local(node.global_position)])
+			if node is Station:
+				(node as Station).relocated()
+			for worker in get_tree().get_nodes_in_group("workers"):
+				(worker as Worker).on_furniture_moved(node)
 		else:
 			node.global_position = _drag_from
-			print("Put %s back" % node.name)
+			if not quiet:
+				print("Put %s back" % node.name)
 		node.modulate = Color.WHITE
 		_set_solid(node, true)
 		if node is StaticBody2D and room:
@@ -744,3 +776,87 @@ func _set_solid(node: Node2D, solid: bool) -> void:
 			for y in size.y:
 				for x in size.x:
 					_room.set_cell_solid(cells[0] + Vector2i(x, y), false)
+
+
+# --- Selling -------------------------------------------------------------------------
+
+## True if a worker or a waiting customer is under a (global) point.
+func _character_at(point: Vector2) -> bool:
+	for group in ["workers", "customers"]:
+		for node in get_tree().get_nodes_in_group(group):
+			var body := node as Node2D
+			if body and Rect2(body.global_position + Vector2(-8, -26), Vector2(16, 30)).has_point(point):
+				return true
+	return false
+
+
+## What a piece sells back for.
+func refund_for(node: Node2D) -> int:
+	return roundi(ShopTab.station_price(_kind_of(node)) * SELL_REFUND)
+
+
+## Pops a "Sell +Ng" button over a placed piece.
+func show_sell_button(node: Node2D) -> void:
+	hide_sell_button()
+	_sell_node = node
+	_sell_popup = Node2D.new()
+	_sell_popup.name = "SellPopup"
+	add_child(_sell_popup)
+	var rect := _rect_of(node)
+	_sell_popup.global_position = Vector2(rect.get_center().x, rect.position.y - 14).round()
+	var button := UiKit.button("Sell +%dg" % refund_for(node), Vector2(52, 15))
+	button.position = Vector2(-26, -15)
+	button.pressed.connect(_on_sell_pressed)
+	_sell_popup.add_child(button)
+	_sell_popup.scale = Vector2(0.4, 0.4)
+	_sell_popup.create_tween().tween_property(_sell_popup, "scale", Vector2.ONE, 0.1)
+
+
+func hide_sell_button() -> void:
+	if is_instance_valid(_sell_popup):
+		_sell_popup.queue_free()
+	_sell_popup = null
+	_sell_node = null
+
+
+func _on_sell_pressed() -> void:
+	var node := _sell_node
+	hide_sell_button()
+	if is_instance_valid(node):
+		sell(node)
+
+
+## Sells a placed piece for SELL_REFUND of its price. Returns the gold paid
+## back (0 if it can't be sold now).
+func sell(node: Node2D) -> int:
+	var kind := _kind_of(node)
+	if kind == "":
+		return 0
+	if node is CustomerCounter and (node as CustomerCounter).queue_size() > 0:
+		print("Can't sell %s - customers are lined up at it" % node.name)
+		return 0
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if node is Station and player and player.occupied_station == node:
+		print("Can't sell %s while you're using it" % node.name)
+		return 0
+	var refund := refund_for(node)
+	var room := _room_of(node)
+	var cells := _cells_of(node)
+	if node is Station:
+		(node as Station).cancel_job()
+	node.remove_from_group("stations")
+	node.remove_from_group("potion_display")
+	node.remove_from_group("customer_counters")
+	node.remove_from_group("harvest_baskets")
+	for worker in get_tree().get_nodes_in_group("workers"):
+		(worker as Worker).on_furniture_removed(node)
+	if node is PotionDisplay:
+		for id in (node as PotionDisplay).clear_stock():
+			PotionDisplay.stock_anywhere(get_tree(), id)
+	node.queue_free()
+	Inventory.add("gold", refund)
+	Ledger.record_refund(refund)
+	print("Sold %s for %d gold (%d%% of %dg)" % [node.name, refund, roundi(SELL_REFUND * 100), ShopTab.station_price(kind)])
+	if node is StaticBody2D and room and not cells.is_empty():
+		_refresh_grid_later(room, Rect2i(cells[0] - Vector2i(1, 2), _kinds[kind].size + Vector2i(2, 3)))
+	return refund

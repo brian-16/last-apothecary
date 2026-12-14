@@ -31,11 +31,19 @@ extends CharacterBody2D
 ##    it, and walks back to its Cauldron.
 ##  - Server: waits on call on the staff side of the customer counters
 ##    (strolling between them; there is no fixed cashier spot).
-## Serving: when a customer is at the front of a counter's line, a Server
-## goes for them at once. Other store workers help once the customer has
-## waited worker.serve_after_wait seconds and nobody has taken them: a
-## Brewer/Fuser idle at its station, a worker carrying potions to a shelf,
-## or any worker walking by within HELP_RANGE of that counter. The worker
+## Display tables hold two potion types each (PotionDisplay.MAX_TYPES): a
+## Brewer with a potion no table has room for holds it at its Cauldron
+## (WAIT_SHELF, no new brews) until a slot frees up or a table is built.
+## Serving: a customer at the front of a line goes to a Server first; a
+## free Server takes them at once. Only when no Server is free (all busy
+## serving, or none hired) do others step in, once the customer has
+## waited worker.serve_after_wait seconds unclaimed: a Brewer/Fuser idle at
+## its station or holding potions, a worker carrying potions or walking by
+## within HELP_RANGE of the counter, or an idle Gardener, who comes in
+## from the garden to do it and then goes back.
+## Moving furniture (Placement) re-routes whoever was walking to it or
+## working at it (on_furniture_moved); selling it sends them elsewhere
+## (on_furniture_removed). fire() lets a worker go. The worker
 ## walks to the nearest Display Shelf with stock and takes a potion (shown
 ## in its bubble; one already in hand will do), walks to the counter's staff
 ## side and hands it over (CounterService.sell), then goes back to what it
@@ -52,7 +60,7 @@ enum Assignment { GARDEN, BREWER, FUSER, SERVER }
 enum State {
 	IDLE, WANDER, WALK_TO_PLOT, PLANT, HARVEST, WALK_TO_BASKET, DEPOSIT,
 	TRAVEL, CHANGING_ROOM, AT_STATION, ON_CALL, TAKE_POTION, SERVING,
-	STOCK_SHELF, WAIT_BASKET,
+	STOCK_SHELF, WAIT_BASKET, WAIT_SHELF,
 }
 enum Job { NONE, PLANT, HARVEST }
 
@@ -193,6 +201,54 @@ func take_products(made: Dictionary) -> Dictionary:
 	return rest
 
 
+## A piece of furniture was moved (Placement): if this worker works at it
+## or is walking to it, head to its new spot.
+func on_furniture_moved(node: Node2D) -> void:
+	if get_parent() != _store and get_parent() != _garden:
+		return
+	var walking := state == State.TRAVEL and _next_room == null
+	if node == _station or node == occupied_station:
+		if state == State.AT_STATION or (walking and _arrive_state == State.AT_STATION):
+			print("%s follows %s to its new spot" % [_who(), node.name])
+			_walk(_route(_station.global_position + STATION_STAND_OFFSET), State.AT_STATION)
+	elif node == _shelf and walking:
+		_walk(_route(_shelf.stand_position()), _arrive_state)
+	elif node is CustomerCounter and _customer and _customer.counter == node and walking:
+		_walk(_route(_customer.counter.staff_position()), _arrive_state)
+
+
+## A piece of furniture was sold: drop anything that depended on it.
+func on_furniture_removed(node: Node2D) -> void:
+	if node == _station or node == occupied_station:
+		if occupied_station == node:
+			occupied_station = null
+		_station = null
+		_resume()
+	elif node == _shelf:
+		_shelf = null
+		if state == State.TAKE_POTION or (state == State.TRAVEL and _arrive_state == State.TAKE_POTION):
+			_shelf = PotionDisplay.nearest_stocked(get_tree(), global_position)
+			if _shelf:
+				_walk(_route(_shelf.stand_position()), State.TAKE_POTION)
+			else:
+				_after_serving()
+		elif not _potions.is_empty():
+			_deliver()
+
+
+## Lets the worker go: whatever it holds goes back (potions to a table,
+## claims released) and it leaves the game.
+func fire() -> void:
+	print("Fired %s (%s)" % [_who(), CharacterLooks.display_name(look)])
+	if occupied_station:
+		occupied_station.cancel_job()
+	_leave_station()
+	_release_plot()
+	_release_customer()
+	_drop_potions()
+	queue_free()
+
+
 ## What the worker is in the middle of and won't drop when reassigned, or
 ## "" if it can switch straight away.
 func _current_task() -> String:
@@ -243,8 +299,8 @@ func _update_label() -> void:
 # then, but carried potions are only put away if it is really going.
 func _exit_tree() -> void:
 	_release_plot()
-	_release_customer()
 	if is_queued_for_deletion():
+		_release_customer()
 		for id in _potions:
 			PotionDisplay.stock_anywhere(get_tree(), id)
 		_potions.clear()
@@ -307,6 +363,9 @@ func _change_room(room: Room) -> void:
 	reparent(room)
 	global_position = room.get_spawn_position(from)
 	_next_room = null
+	if room == _store and _customer_in_line():
+		_start_serving(_customer)  # came in from the garden to serve
+		return
 	_resume()
 
 
@@ -323,11 +382,15 @@ func _physics_process(delta: float) -> void:
 	match state:
 		State.IDLE:
 			_wait_left -= delta
+			if _try_help_from_garden():
+				return
 			if _has_job():
 				_choose_task()
 			elif _wait_left <= 0.0:
 				_enter_state(State.WANDER)
 		State.WANDER:
+			if _try_help_from_garden():
+				return
 			if _has_job():
 				_choose_task()
 			elif _follow_path():
@@ -388,7 +451,20 @@ func _physics_process(delta: float) -> void:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
 				_stock_shelf()
-				_resume()
+				if _potions.is_empty():
+					_resume()
+				else:
+					_deliver()  # that table filled up meanwhile: find another
+		State.WAIT_SHELF:
+			if _try_help_serve():
+				return
+			_wait_left -= delta
+			if _wait_left <= 0.0:
+				_wait_left = 0.5
+				if _potions.is_empty():
+					_resume()
+				elif PotionDisplay.nearest_accepting(get_tree(), global_position, _potions[0]):
+					_deliver()
 	_update_animation()
 
 
@@ -594,30 +670,53 @@ func _leave_station() -> void:
 ## Walks from wherever it is in the store to the nearest Display Shelf to
 ## put down the potions in hand.
 func _deliver() -> void:
-	_shelf = PotionDisplay.nearest(get_tree(), global_position)
-	if _shelf == null or get_parent() != _store:
-		_stock_shelf()
+	if _potions.is_empty():
 		_resume()
 		return
+	if get_parent() != _store:
+		_drop_potions()
+		_resume()
+		return
+	_shelf = PotionDisplay.nearest_accepting(get_tree(), global_position, _potions[0])
+	if _shelf == null:
+		if state != State.WAIT_SHELF:
+			print("%s holds its %s - every display table already shows two kinds" % [
+				_who(), Inventory.display_name(_potions[0])])
+		_path.clear()
+		velocity = Vector2.ZERO
+		state = State.WAIT_SHELF
+		_wait_left = 0.5
+		_show_carried()
+		return
 	_walk(_route(_shelf.stand_position()), State.STOCK_SHELF)
+
+
+## Puts every potion in hand on any table with room (the rest queue for a
+## free slot: PotionDisplay.waiting).
+func _drop_potions() -> void:
+	for id in _potions:
+		PotionDisplay.stock_anywhere(get_tree(), id)
+	_potions.clear()
+	_bubble.hide_item()
 
 
 ## Puts the potions in hand on the shelf (a shelf's potions are counted in
 ## the Inventory) and hides the bubble.
 func _stock_shelf() -> void:
 	var placed: PackedStringArray = []
+	var left: Array[String] = []
 	for id in _potions:
-		if is_instance_valid(_shelf):
+		if is_instance_valid(_shelf) and _shelf.can_accept(id):
 			_shelf.add_potion(id)
+			placed.append(Inventory.display_name(id))
 		else:
-			PotionDisplay.stock_anywhere(get_tree(), id)
-		placed.append(Inventory.display_name(id))
+			left.append(id)
 	if not placed.is_empty():
 		print("%s put %s on the shelf (%d on display)" % [
 			_who(), ", ".join(placed), Inventory.count(Inventory.POTION)])
-	_potions.clear()
+	_potions = left
 	_shelf = null
-	_bubble.hide_item()
+	_show_carried()
 
 
 func _show_carried() -> void:
@@ -655,6 +754,8 @@ func status() -> String:
 			return "Serving"
 		State.STOCK_SHELF:
 			return "Stocking a shelf"
+		State.WAIT_SHELF:
+			return "Holding potions - tables full"
 	if _next_room:
 		return "Walking to the %s" % _next_room.room_id
 	if _customer:
@@ -701,7 +802,11 @@ func _on_call(delta: float) -> void:
 func _try_help_serve() -> bool:
 	if get_parent() != _store or occupied_station != null or _customer != null:
 		return false
+	if assignment != Assignment.SERVER and Worker.server_free(get_tree()):
+		return false  # a Server will take them
 	match state:
+		State.WAIT_SHELF:
+			return _try_serve(_serve_after_wait)
 		State.AT_STATION:
 			return _station != null and not _station.is_busy() and _try_serve(_serve_after_wait)
 		State.TRAVEL:
@@ -712,6 +817,48 @@ func _try_help_serve() -> bool:
 			if not _potions.is_empty():
 				return _try_serve(_serve_after_wait)
 			return _try_serve(_serve_after_wait, HELP_RANGE)
+	return false
+
+
+## True if some Server is in the store and free to take a customer now
+## (on call, or on its way there, not serving or carrying anything).
+static func server_free(tree: SceneTree) -> bool:
+	for node in tree.get_nodes_in_group("workers"):
+		var w := node as Worker
+		if w.assignment != Assignment.SERVER or w.is_queued_for_deletion() or w._customer != null:
+			continue
+		if not w._potions.is_empty() or w.get_parent() != w._store:
+			continue
+		if w.state == State.ON_CALL or (w.state == State.TRAVEL and w._next_room == null
+				and w._arrive_state == State.ON_CALL):
+			return true
+	return false
+
+
+## An idle Gardener steps in when a customer has waited serve_after_wait
+## seconds with no Server free and nobody coming: it claims them, walks to
+## the store and serves them (_change_room), then goes back to the garden.
+func _try_help_from_garden() -> bool:
+	if assignment != Assignment.GARDEN or get_parent() != _garden or _customer != null \
+			or not _potions.is_empty() or Worker.server_free(get_tree()):
+		return false
+	if PotionDisplay.nearest_stocked(get_tree(), global_position) == null:
+		return false
+	var service := get_tree().get_first_node_in_group("counter_service") as CounterService
+	if service == null:
+		return false
+	for customer in service.waiting_customers():
+		var holder: Variant = _serve_claims.get(customer)
+		if holder != null and is_instance_valid(holder):
+			continue
+		if customer.waited_time() < _serve_after_wait:
+			continue
+		_release_plot()
+		_customer = customer
+		_serve_claims[customer] = self
+		print("%s comes in from the garden to serve a customer at %s" % [_who(), customer.counter.name])
+		_travel_to_room(_store)
+		return true
 	return false
 
 

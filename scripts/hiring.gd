@@ -10,6 +10,7 @@ extends Node
 ##    look (a Knight customer becomes a Knight worker), with a weighted
 ##    random trait from worker.traits. New workers
 ##    start on a random job (Garden, Brewer, Fuser or Server) and head to it.
+##  - Clicking a worker opens its WorkerMenu: change its job, or fire it.
 ##  - "assign_worker" (C) next to a worker (within hiring.assign_range)
 ##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
 ## Capped at hiring.max_workers (all workers counted). Wages
@@ -38,6 +39,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		var point := get_viewport().get_canvas_transform().affine_inverse() * click.position
+		var menu := get_tree().get_first_node_in_group("worker_menu") as WorkerMenu
+		var clicked_worker := _worker_at(point)
+		if clicked_worker:
+			get_viewport().set_input_as_handled()
+			hide_hire_button()
+			if menu:
+				menu.open(clicked_worker)
+			return
+		if menu and menu.visible:
+			menu.close()
 		var customer := _customer_at(point)
 		if customer:
 			get_viewport().set_input_as_handled()
@@ -89,6 +100,17 @@ func hire_customer(customer: Customer) -> Worker:
 	print("Hired %s %s for %d gold - trait: %s - starting job: %s" % [
 		"an" if who[0].to_lower() in "aeiou" else "a", who, _cost, _describe(t), worker.assignment_name])
 	return worker
+
+
+## The worker whose body is under a (global) point, or null.
+func _worker_at(point: Vector2) -> Worker:
+	for node in get_tree().get_nodes_in_group("workers"):
+		var worker := node as Worker
+		var raise := CharacterLooks.head_raise(worker.look)
+		if not worker.is_queued_for_deletion() and worker.is_visible_in_tree() and \
+				Rect2(worker.global_position + Vector2(-8, -24 - raise), Vector2(16, 28 + raise)).has_point(point):
+			return worker
+	return null
 
 
 ## The waiting customer whose body is under a (global) point, or null.

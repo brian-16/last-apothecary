@@ -32,13 +32,15 @@ const EXTRAS: Array[Array] = [
 	["Left click (Shop)", "Start placing a station / plot / basket"],
 	["- / + (Shop seeds)", "Change how many seeds to buy, then click Buy"],
 	["Auto (Shop seeds)", "Auto-buy: restock that seed (up to its limit) whenever you run out"],
-	["Left click (Workers)", "Give that worker the clicked job"],
+	["Left click (Workers)", "Give that worker the clicked job, or Fire them"],
 	["Left click (placing)", "Drop a ghost there (click a ghost to remove it)"],
 	["Right click (placing)", "Remove the ghost under the mouse (or the last one)"],
 	["Enter (placing)", "Confirm: pay for all the ghosts and build them"],
 	["Esc (placing)", "Cancel: drop all the ghosts, nothing is paid"],
 	["Left click (seed popup)", "Plant the clicked seed in the plot"],
 	["Left drag (a station)", "Pick up a Cauldron, Seed Forge, shelf, counter or basket and move it"],
+	["Left click (a station)", "Show a Sell button over it (33% of its price back)"],
+	["Left click (a worker)", "Open its menu: change its job, or fire it"],
 	["Left click (a customer in line)", "Show a Hire button over them; click it to hire"],
 ]
 

@@ -98,16 +98,8 @@ def archer_row(row: int, count: int) -> list:
     return [(ARCHER, (c * 64, row * 64, c * 64 + 64, row * 64 + 64)) for c in range(count)]
 
 
-def numbered(folder: str, count: int) -> list:
-    return [(f"characters/Sprites/{folder}/Idle{i}.png", None) for i in range(1, count + 1)]
-
-
 SIDE_VIEW = {
     "archer": ({"idle": archer_row(0, 5), "walk": archer_row(2, 8)}, {"idle": 6.0, "walk": 10.0}, True),
-    "eleonore": ({"idle": numbered("Eleonore/Idle", 9), "walk": numbered("Eleonore/Idle", 9)},
-                 {"idle": 8.0, "walk": 12.0}, True),
-    "joanna": ({"idle": numbered("Joanna/Idle", 6), "walk": numbered("Joanna/Idle", 6)},
-               {"idle": 6.0, "walk": 10.0}, False),
 }
 
 

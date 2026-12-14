@@ -27,6 +27,9 @@ func _ready() -> void:
 	var summary := EndOfDayPanel.new()
 	summary.name = "EndOfDayPanel"
 	add_child(summary)
+	var worker_menu := WorkerMenu.new()
+	worker_menu.name = "WorkerMenu"
+	add_child(worker_menu)
 	var auto_buy := SeedAutoBuy.new()
 	auto_buy.name = "SeedAutoBuy"
 	add_child(auto_buy)

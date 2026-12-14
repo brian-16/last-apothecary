@@ -56,7 +56,10 @@
 		"reopen_price_multiplier": 0.8,
 		"potion_price": 10,
 		"serve_range": 44.0,
-		"spawn_base_interval": 8.0,
+		"spawn_interval_one_star": 20.0,
+		"spawn_interval_five_stars": 1.5,
+		"spawn_curve": 1.4,
+		"rush_chance": 0.35,
 		"base_patience": 40.0,
 		"impatient_bubble_fraction": 0.3
 	},

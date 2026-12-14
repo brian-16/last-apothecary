@@ -10,6 +10,8 @@ The same list is printed to the Godot console when the game starts
 | Tab | Open / close the Book at Recipes (at a station: that station's recipe book) |
 | H | Hire the customer waiting in line next to you (50 gold) |
 | Left click on a waiting customer | Pops a Hire button over their head (from anywhere); click it to hire them |
+| Left click on a worker | Opens its menu: change its job (Garden / Brewer / Fuser / Server) or Fire it |
+| Left click on furniture | Pops a Sell button over it: sell it back for 33% of its price |
 | Left drag on furniture | Pick up a Cauldron, Seed Forge, Display Shelf, Counter or Harvest Basket and drop it somewhere else (right click / Esc puts it back) |
 | Esc | Pause menu: Settings (master volume, fullscreen) and Controls; pauses the game |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
@@ -35,6 +37,7 @@ tabs: Recipes, Shop, Seeds and Workers.
 | - / + and Buy (Shop seeds) | Choose how many of the selected seed to buy (1-20), then buy them all |
 | Auto-buy box (Shop seeds) | Whenever that seed runs out, buy that many again (gold permitting); auto-bought seeds show a * |
 | Left click on a job (Workers) | Reassign that worker: it finishes its current task, then heads to the new job |
+| Fire (Workers) | Let that worker go |
 
 While placing stations, plots or baskets from the Shop:
 

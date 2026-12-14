@@ -11,6 +11,7 @@ const WINDOW := Rect2(130, 58, 220, 0)  # height fits the content
 var _day_label: Label
 var _rows: Dictionary = {}  # key -> value Label
 var _hire_row: Control
+var _refund_row: Control
 var _net: Label
 var _day := 0
 
@@ -54,6 +55,7 @@ func _build() -> void:
 	_add_row(list, "sales", "Money Made (Sales)")
 	_add_row(list, "spent", "Money Spent (Build/Seeds)")
 	_hire_row = _add_row(list, "hire", "Money Spent (Hiring)")
+	_refund_row = _add_row(list, "refund", "Furniture Sold")
 	_add_row(list, "wages", "Wages Paid")
 	list.add_child(UiKit.rule(180))
 	var net_row := HBoxContainer.new()
@@ -98,6 +100,9 @@ func refresh() -> void:
 	_hire_row.visible = Ledger.hire_spent > 0
 	(_rows.hire as Label).text = "-%dg" % Ledger.hire_spent
 	(_rows.hire as Label).add_theme_color_override("font_color", UiKit.BAD)
+	_refund_row.visible = Ledger.refunds > 0
+	(_rows.refund as Label).text = "+%dg" % Ledger.refunds
+	(_rows.refund as Label).add_theme_color_override("font_color", UiKit.GOOD)
 	(_rows.wages_name as Label).text = "Wages Paid (%d worker%s)" % [Ledger.wage_workers, "" if Ledger.wage_workers == 1 else "s"]
 	(_rows.wages as Label).text = "-%dg" % Ledger.wages
 	(_rows.wages as Label).add_theme_color_override("font_color", UiKit.BAD)

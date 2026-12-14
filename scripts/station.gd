@@ -50,6 +50,9 @@ var _bodies_inside: Array[Node2D] = []
 var _occupant: Node2D
 var _elapsed := 0.0
 var _away_time := 0.0
+var _moved_grace := 0.0
+## Seconds a moved station waits for its worker to arrive.
+const MOVED_GRACE := 8.0
 
 @onready var _body: Sprite2D = $Body
 @onready var _bar: Node2D = $Bar
@@ -147,8 +150,13 @@ func _process(delta: float) -> void:
 		return
 
 	_elapsed += delta
+	if _moved_grace > 0.0:
+		_moved_grace -= delta
 	if _occupant in _bodies_inside:
 		_away_time = 0.0
+		_moved_grace = 0.0
+	elif _moved_grace > 0.0:
+		_away_time = 0.0  # its worker is walking to the new spot
 	else:
 		_away_time += delta
 		if _away_time > _leave_grace:
@@ -194,6 +202,19 @@ func _complete() -> void:
 			Inventory.add(item, rest[item])
 	_release()
 	job_completed.emit()
+
+
+## Stops the current job (its inputs are lost), e.g. when its worker is
+## fired or the station is sold.
+func cancel_job() -> void:
+	if is_busy():
+		_cancel()
+
+
+## After the station is moved, its worker has a few seconds to walk to the
+## new spot before the job counts as abandoned.
+func relocated() -> void:
+	_moved_grace = MOVED_GRACE
 
 
 ## Inputs were consumed in start_recipe and are not refunded.

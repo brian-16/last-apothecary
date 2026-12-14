@@ -5,10 +5,15 @@ extends StaticBody2D
 ## stock, and the Inventory's potion counts (the HUD) are the total over all
 ## shelves: add_potion / take_potion change both together.
 ##
-## Potions reach a shelf when a Brewer carries them over (it picks the
-## nearest shelf) or, for a brew the player ran, on whichever shelf holds
-## fewest (stock_anywhere). A worker serving a customer walks to the nearest
-## shelf with stock (nearest_stocked) and takes one bottle.
+## Each table shows at most MAX_TYPES different potion types (any number of
+## bottles of each). Potions reach a table when a Brewer carries them over
+## (the nearest table with room for that type: nearest_accepting) or, for
+## a brew the player ran, on the emptiest table with room (stock_anywhere).
+## With no room anywhere a Brewer holds its potions at the Cauldron until a
+## table frees a slot (its last bottle of a type sells) or a new table is
+## built; potions nobody is holding (the player's brews, a fired worker's)
+## wait in a queue and go out the same way. A worker serving a customer
+## walks to the nearest table with stock (nearest_stocked) and takes one.
 ##
 ## The shelf draws up to max_bottles bottles (two rows on the table top,
 ## each its type's icon from res://assets/potions/) and its exact count on
@@ -22,6 +27,11 @@ signal stock_changed
 const STAND_OFFSET := Vector2(0, 14)
 ## Footprint used for placement (cells it covers: 4 wide, 1 deep).
 const FOOTPRINT := Vector2(54, 8)
+## Different potion types one table can show.
+const MAX_TYPES := 2
+
+## Potions with no table to go on yet, oldest first (see the class doc).
+static var waiting: Array[String] = []
 
 ## Most bottles drawn; the count label gives the exact number.
 @export var max_bottles := 12
@@ -38,6 +48,7 @@ var _count_label: Label
 
 func _ready() -> void:
 	add_to_group("potion_display")
+	_place_waiting.call_deferred()
 	_count_label = Label.new()
 	_count_label.name = "Count"
 	_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -67,6 +78,16 @@ static func nearest_stocked(tree: SceneTree, from: Vector2) -> PotionDisplay:
 	return best
 
 
+## The nearest table with room for a potion type, or null if none has.
+static func nearest_accepting(tree: SceneTree, from: Vector2, id: String) -> PotionDisplay:
+	var best: PotionDisplay = null
+	for shelf in all(tree):
+		if shelf.can_accept(id) and (best == null
+				or from.distance_to(shelf.global_position) < from.distance_to(best.global_position)):
+			best = shelf
+	return best
+
+
 ## The shelf nearest a point (stocked or not), or null if there are none.
 static func nearest(tree: SceneTree, from: Vector2) -> PotionDisplay:
 	var best: PotionDisplay = null
@@ -76,17 +97,39 @@ static func nearest(tree: SceneTree, from: Vector2) -> PotionDisplay:
 	return best
 
 
-## Puts a potion on the emptiest shelf (or straight into the Inventory if
-## the store has no shelf).
-static func stock_anywhere(tree: SceneTree, id: String) -> void:
+## Puts a potion on a table with room for its type (one already showing
+## it first, else the emptiest); returns false and queues it in `waiting`
+## if no table has room.
+static func stock_anywhere(tree: SceneTree, id: String) -> bool:
 	var best: PotionDisplay = null
 	for shelf in all(tree):
-		if best == null or shelf.stock_count() < best.stock_count():
+		if not shelf.can_accept(id):
+			continue
+		var has_type := shelf.count_of(id) > 0
+		var best_has := best != null and best.count_of(id) > 0
+		if best == null or (has_type and not best_has) \
+				or (has_type == best_has and shelf.stock_count() < best.stock_count()):
 			best = shelf
 	if best:
 		best.add_potion(id)
-	else:
-		Inventory.add(id)
+		return true
+	waiting.append(id)
+	print("No display table has room for a %s - it waits for a free slot" % Inventory.display_name(id))
+	return false
+
+
+## Different potion types on this table.
+func type_count() -> int:
+	var types := {}
+	for id in _stock:
+		types[id] = true
+	return types.size()
+
+
+## True if a potion of this type can go on the table: it already shows that
+## type, or shows fewer than MAX_TYPES.
+func can_accept(id: String) -> bool:
+	return count_of(id) > 0 or type_count() < MAX_TYPES
 
 
 ## Potions on this shelf.
@@ -117,7 +160,36 @@ func take_potion() -> String:
 	_stock.remove_at(index)
 	Inventory.remove_all({id: 1})
 	_rebuild()
+	if count_of(id) == 0:
+		_place_waiting.call_deferred()  # a slot just opened
 	return id
+
+
+## Puts queued potions on any table that has room now.
+func _place_waiting() -> void:
+	if not is_inside_tree():
+		return
+	var still: Array[String] = []
+	var queued := waiting.duplicate()
+	waiting.clear()
+	for id in queued:
+		var shelf := nearest_accepting(get_tree(), global_position, id)
+		if shelf:
+			shelf.add_potion(id)
+		else:
+			still.append(id)
+	waiting.append_array(still)
+
+
+## Every potion on this table, for when it's sold: they go to other tables
+## (or the waiting queue). The Inventory counts drop with them.
+func clear_stock() -> Array[String]:
+	var out := _stock.duplicate()
+	for id in out:
+		Inventory.remove_all({id: 1})
+	_stock.clear()
+	_rebuild()
+	return out
 
 
 ## Where a worker stands to use the shelf (global).

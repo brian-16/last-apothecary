@@ -4,8 +4,9 @@ extends BookTab
 ## Knight"), what it's doing, and Garden / Brewer / Fuser / Server buttons
 ## with its current job pressed in. Clicking another job reassigns it
 ## (Worker.set_assignment): it finishes the task in hand and then heads to
-## the new job once the book is closed. Arrows turn the pages when there
-## are more than eight workers.
+## the new job. Fire lets the worker go (Worker.fire). Arrows turn the
+## pages when there are more than eight workers. (Clicking a worker in the
+## world opens the same controls: WorkerMenu.)
 
 const PER_PAGE := 4
 const JOB_BUTTON := Vector2(28, 15)
@@ -48,7 +49,7 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 	right.add_child(UiKit.rule(BookUI.PAGE_SIZE.x))
 	if right_free:
 		right.add_child(hint(JOBS_GUIDE))
-		right.add_child(hint("\nClick a job to reassign a worker: it finishes its task, then goes"))
+		right.add_child(hint("\nClick a job to reassign a worker: it finishes its task, then goes. Fire lets them go"))
 	if _workers.is_empty():
 		left.add_child(hint("No workers yet - stand by a customer in line and press H to hire them (50g)"))
 		return
@@ -80,6 +81,15 @@ func _add_entry(page: VBoxContainer, worker: Worker) -> void:
 	var status := fill_label("", UiKit.INK_LIGHT)
 	names.add_child(status)
 	top.add_child(names)
+	var fire := UiKit.button("Fire", Vector2(26, 14))
+	fire.add_theme_stylebox_override("normal", UiKit.box("button_normal", Vector4i(4, 4, 4, 4), Vector4(1, 0, 1, 2)))
+	fire.add_theme_stylebox_override("hover", UiKit.box("button_hover", Vector4i(4, 4, 4, 4), Vector4(1, 0, 1, 2)))
+	fire.add_theme_stylebox_override("pressed", UiKit.box("button_pressed", Vector4i(4, 4, 4, 4), Vector4(1, 1, 1, 1)))
+	fire.add_theme_color_override("font_color", Color(1.0, 0.7, 0.6))
+	fire.add_theme_color_override("font_hover_color", Color(1.0, 0.6, 0.5))
+	fire.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	fire.pressed.connect(_fire.bind(worker))
+	top.add_child(fire)
 	entry.add_child(top)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 1)
@@ -142,6 +152,12 @@ func tick(delta: float) -> void:
 		book.rebuild()  # someone was hired or let go
 	else:
 		refresh()
+
+
+func _fire(worker: Worker) -> void:
+	if is_instance_valid(worker):
+		worker.fire()
+	book.rebuild()
 
 
 func _reassign(worker: Worker, job: int) -> void:

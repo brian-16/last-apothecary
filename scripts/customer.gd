@@ -58,6 +58,7 @@ var _linger := 0.0
 
 
 func _ready() -> void:
+	add_to_group("customers")
 	_speed = Config.get_value("customers.move_speed", 40.0)
 	_wait_time = Config.get_value("customers.closed_door_wait", 8.0)
 	_reopen_multiplier = Config.get_value("customers.reopen_price_multiplier", 0.8)

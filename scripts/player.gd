@@ -22,6 +22,7 @@ var _facing := "down"
 
 func _ready() -> void:
 	add_to_group("player")
+	CharacterLooks.apply(_sprite, CharacterLooks.WIZARD)  # same scale as everyone
 	_speed = Config.get_value("player.move_speed", 80.0)
 
 

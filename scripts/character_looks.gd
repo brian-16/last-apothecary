@@ -5,11 +5,22 @@ extends RefCounted
 ## drops into the same AnimatedSprite2D; OFFSETS puts each one's feet where
 ## the wizard's are, and HEAD_RAISE says how much taller than the wizard it
 ## is (to lift name labels and bubbles). tools/build_characters.py builds
-## the frames and prints both numbers. The Archer, Eleonore and Joanna are
-## side-view sheets the tool halves and mirrors into assets/characters/generated/. A customer gets a random look when it
+## the frames and prints both numbers. The Archer is a side-view sheet the
+## tool halves and mirrors into assets/characters/generated/. Only fully
+## animated sets (a walk cycle as well as an idle) belong here.
+##
+## Every character (player, workers, customers) is drawn at CHARACTER_SCALE
+## so they stand a little taller against the garden and shop art; apply()
+## keeps their feet on the node's origin and head_raise() accounts for it. A customer gets a random look when it
 ## spawns and keeps it when hired as a worker.
 
 const WIZARD := &"wizard"
+## Drawn size of every character relative to its sheet.
+const CHARACTER_SCALE := 1.25
+## Height (px, unscaled) of the wizard, the reference character.
+const BASE_HEIGHT := 20.0
+## Where the sprite node sits above the feet at scale 1 (see Customer.tscn).
+const SPRITE_LIFT := 8.0
 
 const FRAMES := {
 	&"wizard": preload("res://assets/characters/wizard_frames.tres"),
@@ -22,8 +33,6 @@ const FRAMES := {
 	&"elemental": preload("res://assets/characters/elemental_frames.tres"),
 	&"orc": preload("res://assets/characters/orc_frames.tres"),
 	&"archer": preload("res://assets/characters/archer_frames.tres"),
-	&"eleonore": preload("res://assets/characters/eleonore_frames.tres"),
-	&"joanna": preload("res://assets/characters/joanna_frames.tres"),
 }
 
 const OFFSETS := {
@@ -38,8 +47,6 @@ const OFFSETS := {
 	&"elemental": Vector2(0, -12),
 	&"orc": Vector2(0, -12),
 	&"archer": Vector2(0, -8),
-	&"eleonore": Vector2(0, -4),
-	&"joanna": Vector2(0, -3),
 }
 
 const HEAD_RAISE := {
@@ -47,8 +54,6 @@ const HEAD_RAISE := {
 	&"elemental": 12.0,
 	&"orc": 6.0,
 	&"archer": 2.0,
-	&"eleonore": 4.0,
-	&"joanna": 2.0,
 }
 
 const NAMES := {
@@ -62,8 +67,6 @@ const NAMES := {
 	&"elemental": "Elemental Spirit",
 	&"orc": "Orc Warlord",
 	&"archer": "Archer",
-	&"eleonore": "Eleonore",
-	&"joanna": "Joanna",
 }
 
 
@@ -83,9 +86,10 @@ static func frames_for(look: StringName) -> SpriteFrames:
 	return FRAMES.get(look, FRAMES[WIZARD])
 
 
-## How many pixels taller than the wizard this look is drawn.
+## How many pixels taller than an unscaled wizard this look is drawn (to
+## lift labels and bubbles over its head).
 static func head_raise(look: StringName) -> float:
-	return HEAD_RAISE.get(look, 0.0)
+	return (BASE_HEIGHT + HEAD_RAISE.get(look, 0.0)) * CHARACTER_SCALE - BASE_HEIGHT
 
 
 static func display_name(look: StringName) -> String:
@@ -97,5 +101,8 @@ static func apply(sprite: AnimatedSprite2D, look: StringName) -> void:
 	var animation := sprite.animation
 	sprite.sprite_frames = frames_for(look)
 	sprite.offset = OFFSETS.get(look, Vector2.ZERO)
-	sprite.scale = SCALES.get(look, Vector2.ONE)
+	sprite.scale = SCALES.get(look, Vector2.ONE) * CHARACTER_SCALE
+	# Every look's feet sit SPRITE_LIFT px below the sprite's centre line
+	# (OFFSETS line them up); keep them on the node's origin when scaled.
+	sprite.position = Vector2(0, -SPRITE_LIFT * CHARACTER_SCALE)
 	sprite.play(animation if sprite.sprite_frames.has_animation(animation) else &"idle_down")
