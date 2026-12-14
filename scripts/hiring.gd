@@ -14,14 +14,13 @@ extends Node
 ##  - Clicking a worker opens its WorkerMenu: change its job, or fire it.
 ##  - "assign_worker" (C) next to a worker (within hiring.assign_range)
 ##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
-## Capped at hiring.max_workers (all workers counted). Wages
-## (worker.daily_wage) are paid at dusk by DayCycle.
+## There's no cap on how many workers you can have: only the hiring cost.
+## Wages (worker.daily_wage) are paid at dusk by DayCycle.
 
 @export var worker_scene: PackedScene
 @export var garden: Room
 
 var _cost: int
-var _max_workers: int
 var _hire_range: float
 var _assign_range: float
 ## The Hire button showing over a customer's head, if any.
@@ -31,7 +30,6 @@ var _popup_customer: Customer
 
 func _ready() -> void:
 	_cost = int(Config.get_value("hiring.cost", 50))
-	_max_workers = int(Config.get_value("hiring.max_workers", 6))
 	_hire_range = Config.get_value("hiring.hire_range", 44.0)
 	_assign_range = Config.get_value("hiring.assign_range", 28.0)
 
@@ -78,9 +76,6 @@ func _unhandled_input(event: InputEvent) -> void:
 ## starting job (Garden, Brewer, Fuser or Server). Returns the worker, or
 ## null if hiring isn't possible.
 func hire_customer(customer: Customer) -> Worker:
-	if get_tree().get_nodes_in_group("workers").size() >= _max_workers:
-		print("Can't hire: already at %d workers" % _max_workers)
-		return null
 	if not Inventory.remove_all({"gold": _cost}):
 		print("Can't hire: need %d gold" % _cost)
 		return null

@@ -5,7 +5,8 @@ extends BookTab
 ## with its current job pressed in. Clicking another job reassigns it
 ## (Worker.set_assignment): it finishes the task in hand and then heads to
 ## the new job. Fire lets the worker go (Worker.fire). Arrows turn the
-## pages when there are more than eight workers. (Clicking a worker in the
+## pages when there are more than eight workers, with a page counter
+## between them (there's no cap on workers, so the list can run long). (Clicking a worker in the
 ## world opens the same controls: WorkerMenu.)
 
 const PER_PAGE := 4
@@ -58,7 +59,14 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 	if spreads > 1:
 		left.add_child(spacer())
 		right.add_child(spacer())
-		left.add_child(_page_button("icon_button_left", _turn.bind(-1), _spread > 0))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(_page_button("icon_button_left", _turn.bind(-1), _spread > 0))
+		var counter := UiKit.label("%d / %d" % [_spread + 1, spreads], UiKit.INK_LIGHT)
+		counter.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(counter)
+		left.add_child(row)
 		var next := _page_button("icon_button_right", _turn.bind(1), _spread < spreads - 1)
 		next.size_flags_horizontal = Control.SIZE_SHRINK_END
 		right.add_child(next)

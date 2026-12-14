@@ -66,7 +66,7 @@ enum Assignment { GARDEN, BREWER, FUSER, SERVER }
 enum State {
 	IDLE, WANDER, WALK_TO_PLOT, PLANT, HARVEST, WALK_TO_BASKET, DEPOSIT,
 	TRAVEL, CHANGING_ROOM, AT_STATION, ON_CALL, TAKE_POTION, SERVING,
-	STOCK_SHELF, WAIT_BASKET, WAIT_SHELF,
+	STOCK_SHELF, WAIT_BASKET, WAIT_SHELF, HARVESTED, REPLANT,
 }
 enum Job { NONE, PLANT, HARVEST }
 
@@ -87,6 +87,9 @@ const GARDEN_DOOR_APPROACH := Vector2(420, 136)
 ## A store worker walking within this distance of a counter's staff side
 ## helps a customer who has waited there.
 const HELP_RANGE := 64.0
+## Seconds a Gardener holds up the herb it just picked (its bubble) before
+## pulling a seed to replant the bed.
+const HARVESTED_SHOW_TIME := 0.6
 
 ## Plot -> Worker heading to / working it, and Customer -> Worker serving
 ## them, shared by all workers so they spread out.
@@ -300,7 +303,7 @@ func _current_task() -> String:
 	match state:
 		State.PLANT:
 			return "planting"
-		State.HARVEST, State.WALK_TO_BASKET, State.DEPOSIT, State.WAIT_BASKET:
+		State.HARVEST, State.HARVESTED, State.REPLANT, State.WALK_TO_BASKET, State.DEPOSIT, State.WAIT_BASKET:
 			return "the harvest"
 		State.CHANGING_ROOM:
 			return "going through the door"
@@ -444,7 +447,17 @@ func _physics_process(delta: float) -> void:
 			if _wait_left <= 0.0:
 				_carrying = _plot.harvest()
 				print("Worker harvested %s from %s" % [_carrying, _plot.name])
-				_enter_state(State.WALK_TO_BASKET)
+				_enter_state(State.HARVESTED)
+		State.HARVESTED:
+			_wait_left -= delta
+			if _wait_left <= 0.0:
+				_start_replant()
+		State.REPLANT:
+			_wait_left -= delta
+			if _wait_left <= 0.0:
+				if is_instance_valid(_plot):
+					_plant()
+				_enter_state(State.WALK_TO_BASKET)  # releases the plot
 		State.WALK_TO_BASKET:
 			if not is_instance_valid(_basket) or _basket.is_queued_for_deletion():
 				_enter_state(State.WALK_TO_BASKET)  # it went; find another
@@ -534,6 +547,10 @@ func _enter_state(new_state: State) -> void:
 		State.HARVEST:
 			_wait_left = _harvest_time
 			_facing = "right"
+		State.HARVESTED:
+			_wait_left = HARVESTED_SHOW_TIME
+		State.REPLANT:
+			_wait_left = _plant_time
 		State.WALK_TO_BASKET:
 			_release_plot()
 			_basket = HarvestBasket.nearest(get_tree(), global_position)
@@ -592,6 +609,23 @@ func _choose_task() -> void:
 		return
 	_plot_claims[_plot] = self
 	_enter_state(State.WALK_TO_PLOT)
+
+
+## Right after a harvest, before taking the herb to the basket: pulls a
+## seed from the Inventory (the usual pick, _seed_to_plant) and replants the
+## bed it stands at, so it isn't left empty for another trip. With no seed
+## to spare it goes straight to the basket.
+func _start_replant() -> void:
+	if not is_instance_valid(_plot) or not _plot.can_reserve():
+		_enter_state(State.WALK_TO_BASKET)
+		return
+	var seed_id := _seed_to_plant()
+	if seed_id == "" or not _plot.reserve(seed_id, false):
+		print("%s has no seed to replant %s - off to the basket" % [_who(), _plot.name])
+		_enter_state(State.WALK_TO_BASKET)
+		return
+	print("%s pulls a %s to replant %s" % [_who(), Inventory.display_name(seed_id), _plot.name])
+	_enter_state(State.REPLANT)
 
 
 ## Sows the claimed plot with its seed (dropped from the worker's hand
@@ -670,7 +704,8 @@ func _herbs_incoming(herb: String) -> int:
 		var w := node as Worker
 		if w == self or w.is_queued_for_deletion():
 			continue
-		if w.state in [State.WALK_TO_BASKET, State.WAIT_BASKET] and w._carrying == herb:
+		if w.state in [State.HARVESTED, State.REPLANT, State.WALK_TO_BASKET, State.WAIT_BASKET] \
+				and w._carrying == herb:
 			n += w._herbs_per_trip
 		elif w._job == Job.HARVEST and is_instance_valid(w._plot) and w._plot.herb == herb \
 				and w.state in [State.WALK_TO_PLOT, State.HARVEST]:
@@ -870,19 +905,20 @@ func _show_carried() -> void:
 
 
 ## Gardener action bubbles (ActionBubble): the seed while planting, a
-## sickle while harvesting, the herb while carrying it to the basket;
-## gone once the herb is in the basket or the worker moves on.
+## sickle while harvesting, then the picked herb, then the seed while
+## replanting that bed, then the herb again while carrying it to the
+## basket; gone once the herb is in the basket or the worker moves on.
 func _update_action_bubble() -> void:
 	if state == State.WALK_TO_PLOT and _job == Job.PLANT and is_instance_valid(_plot) and _plot.is_reserved():
 		_bubble.show_carried("seed", _icon_of(_plot.reserved_seed))  # in hand on the way
 		return
 	match state:
-		State.PLANT:
+		State.PLANT, State.REPLANT:
 			var seed_id: String = _plot.reserved_seed if is_instance_valid(_plot) else ""
 			_bubble.show_action("plant", _icon_of(seed_id) if seed_id != "" else null)
 		State.HARVEST:
 			_bubble.show_action("harvest", ActionBubble.SICKLE)
-		State.WALK_TO_BASKET, State.WAIT_BASKET:
+		State.HARVESTED, State.WALK_TO_BASKET, State.WAIT_BASKET:
 			_bubble.show_carried("herb", _icon_of(_carrying), _herbs_per_trip)
 		_:
 			if _bubble.action in ["seed", "plant", "harvest", "herb"]:
@@ -904,8 +940,10 @@ func status() -> String:
 			return "Going to %s" % ("harvest" if _job == Job.HARVEST else "plant")
 		State.PLANT:
 			return "Planting"
-		State.HARVEST:
+		State.HARVEST, State.HARVESTED:
 			return "Harvesting"
+		State.REPLANT:
+			return "Replanting"
 		State.WALK_TO_BASKET, State.DEPOSIT:
 			return "Carrying herbs"
 		State.WAIT_BASKET:

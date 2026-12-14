@@ -78,7 +78,6 @@
 	},
 	"hiring": {
 		"cost": 50,
-		"max_workers": 15,
 		"hire_range": 44.0,
 		"assign_range": 28.0
 	},
