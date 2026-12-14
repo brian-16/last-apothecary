@@ -78,6 +78,11 @@ static func all(tree: SceneTree, key: String) -> Array[Station]:
 	return out
 
 
+## The player is standing at this station.
+func has_player() -> bool:
+	return _player_inside != null
+
+
 func is_busy() -> bool:
 	return _occupant != null
 

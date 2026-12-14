@@ -1,0 +1,110 @@
+class_name UiKit
+extends RefCounted
+## Helpers for the Framewright "Oakhold" pixel UI parts
+## (assets/ui/Framewright-Lite/.../oakhold/1x): nine-slice style boxes and
+## wooden buttons, plus small label/icon builders shared by the Book UI and
+## the placement bar. Margins come from the pack's NINE-SLICE-MARGINS.txt.
+
+const DIR := "res://assets/ui/Framewright-Lite/Godot4/framewright/textures/oakhold/1x/"
+const BUTTON_TEXT := Color(0.99, 0.93, 0.8)
+const BUTTON_TEXT_DISABLED := Color(0.85, 0.82, 0.76)
+const INK := Color(0.24, 0.15, 0.08)
+const INK_LIGHT := Color(0.45, 0.33, 0.2)
+const GOOD := Color(0.1, 0.45, 0.12)
+const BAD := Color(0.68, 0.12, 0.1)
+
+static var _boxes: Dictionary = {}
+
+
+static func texture(part: String) -> Texture2D:
+	return load(DIR + part + ".png") as Texture2D
+
+
+## A nine-slice style box from a part; margins are left, top, right, bottom.
+static func box(part: String, margins := Vector4i(4, 4, 4, 4), content := Vector4(-1, -1, -1, -1)) -> StyleBoxTexture:
+	var key := "%s %s %s" % [part, margins, content]
+	if _boxes.has(key):
+		return _boxes[key]
+	var style := StyleBoxTexture.new()
+	style.texture = texture(part)
+	style.texture_margin_left = margins.x
+	style.texture_margin_top = margins.y
+	style.texture_margin_right = margins.z
+	style.texture_margin_bottom = margins.w
+	style.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	style.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	if content.x >= 0:
+		style.content_margin_left = content.x
+		style.content_margin_top = content.y
+		style.content_margin_right = content.z
+		style.content_margin_bottom = content.w
+	_boxes[key] = style
+	return style
+
+
+## A wooden Oakhold button (normal / hover / pressed / disabled).
+static func button(text: String, size := Vector2(48, 16), font_size := 10) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = size
+	b.size = size
+	b.focus_mode = Control.FOCUS_NONE
+	b.process_mode = Node.PROCESS_MODE_ALWAYS
+	var content := Vector4(3, 1, 3, 3)
+	b.add_theme_stylebox_override("normal", box("button_normal", Vector4i(4, 4, 4, 4), content))
+	b.add_theme_stylebox_override("hover", box("button_hover", Vector4i(4, 4, 4, 4), content))
+	b.add_theme_stylebox_override("pressed", box("button_pressed", Vector4i(4, 4, 4, 4), content))
+	b.add_theme_stylebox_override("disabled", box("button_disabled", Vector4i(4, 4, 4, 4), content))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(state, BUTTON_TEXT)
+	b.add_theme_color_override("font_disabled_color", BUTTON_TEXT_DISABLED)
+	b.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0.04))
+	b.add_theme_constant_override("outline_size", 0)
+	b.add_theme_font_size_override("font_size", font_size)
+	return b
+
+
+## A dark ink label for a book page (no shadow, mouse-transparent).
+static func label(text: String, color := INK, font_size := 10) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+	l.add_theme_font_size_override("font_size", font_size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+## A heading in the book's bold font.
+static func heading(text: String) -> Label:
+	var l := label(text, Color(0.3, 0.17, 0.07), 12)
+	l.add_theme_font_override("font", load("res://assets/fonts/PixelFonts/Fonts/PattyPixel-Bold.ttf"))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return l
+
+
+## A 16x16 icon (blank if the path is empty).
+static func icon(path_or_texture: Variant, size := 16.0) -> TextureRect:
+	var rect := TextureRect.new()
+	if path_or_texture is Texture2D:
+		rect.texture = path_or_texture
+	elif path_or_texture is String and path_or_texture != "":
+		rect.texture = load(path_or_texture) as Texture2D
+	rect.custom_minimum_size = Vector2(size, size)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
+
+## A thin ink rule across a page.
+static func rule(width: float) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = texture("divider")
+	r.custom_minimum_size = Vector2(width, 3)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_TILE
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r

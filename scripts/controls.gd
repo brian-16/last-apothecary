@@ -11,12 +11,12 @@ const ACTIONS: Array[Array] = [
 	["move_left", "Move left"],
 	["move_right", "Move right"],
 	["interact", "Interact: open a station's book, brew/fuse in it, sell to a customer at a counter, pick a seed for an empty garden plot"],
-	["open_book", "Open / close the station book"],
+	["open_book", "Open / close the Book at Recipes (a station's book when at one)"],
 	["hire", "Hire the customer waiting in line next to you (50 gold)"],
 	["assign_worker", "Cycle the nearby worker's job: Garden > Brewer > Fuser > Server"],
-	["build_menu", "Open / close the Build & Seed Shop (pauses the game)"],
-	["seed_inventory", "Show / hide the Seed Inventory"],
-	["worker_panel", "Open / close the Worker panel (reassign workers)"],
+	["build_menu", "Open the Book at the Shop: buy stations, plots and seeds"],
+	["seed_inventory", "Open the Book at Seeds: the seeds and herbs you own"],
+	["worker_panel", "Open the Book at Workers: reassign workers"],
 	["toggle_door", "Open / close the shop door"],
 	["next_phase", "Skip to the next phase of the day"],
 	["debug_gold", "Debug: add 1000 gold"],
@@ -24,14 +24,17 @@ const ACTIONS: Array[Array] = [
 
 ## Keys handled outside the InputMap actions above.
 const EXTRAS: Array[Array] = [
-	["W / S (book open)", "Select a recipe"],
-	["Esc (book open)", "Close the book"],
-	["Left click (book open)", "Brew/fuse the clicked recipe"],
-	["Left click (shop open)", "Buy the clicked station or seed"],
-	["Left click (placing)", "Place the bought station / plot"],
-	["Right click / Esc (placing)", "Cancel placing (refunds the gold)"],
+	["Tab / B / I / P (book open)", "Turn to that tab (closes the book if it's showing)"],
+	["Esc (book open)", "Close the book (it pauses the game while open)"],
+	["Left click (book tabs)", "Turn to the clicked tab"],
+	["W / S, E (Recipes)", "Select a recipe, brew it (at a station)"],
+	["Left click (Shop)", "Buy a seed, or start placing a station / plot"],
+	["Left click (Workers)", "Give that worker the clicked job"],
+	["Left click (placing)", "Drop a ghost there (click a ghost to remove it)"],
+	["Right click (placing)", "Remove the ghost under the mouse (or the last one)"],
+	["Enter (placing)", "Confirm: pay for all the ghosts and build them"],
+	["Esc (placing)", "Cancel: drop all the ghosts, nothing is paid"],
 	["Left click (seed popup)", "Plant the clicked seed in the plot"],
-	["Left click (Worker panel)", "Give that worker the clicked job"],
 ]
 
 

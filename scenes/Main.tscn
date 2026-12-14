@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/Store.tscn" id="2_store"]
@@ -12,11 +12,8 @@
 [ext_resource type="Script" path="res://scripts/book_ui.gd" id="10_book"]
 [ext_resource type="Script" path="res://scripts/rating_label.gd" id="11_rating_label"]
 [ext_resource type="Script" path="res://scripts/potion_shelf.gd" id="12_potion_shelf"]
-[ext_resource type="Script" path="res://scripts/build_menu.gd" id="13_build_menu"]
 [ext_resource type="Script" path="res://scripts/placement.gd" id="14_placement"]
 [ext_resource type="Script" path="res://scripts/seed_popup.gd" id="15_seed_popup"]
-[ext_resource type="Script" path="res://scripts/seed_inventory.gd" id="16_seed_inventory"]
-[ext_resource type="Script" path="res://scripts/worker_panel.gd" id="17_worker_panel"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -98,64 +95,11 @@ script = ExtResource("12_potion_shelf")
 layer = 6
 script = ExtResource("10_book")
 
-[node name="Panel" type="Panel" parent="BookUI"]
-offset_left = 136.0
-offset_top = 62.0
-offset_right = 344.0
-offset_bottom = 208.0
-theme_type_variation = &"BookPanel"
-
-[node name="Title" type="Label" parent="BookUI/Panel"]
-offset_left = 8.0
-offset_top = 5.0
-offset_right = 200.0
-offset_bottom = 19.0
-mouse_filter = 2
-theme_type_variation = &"BookTitle"
-text = "Book"
-horizontal_alignment = 1
-
-[node name="Rule" type="ColorRect" parent="BookUI/Panel"]
-offset_left = 8.0
-offset_top = 21.0
-offset_right = 200.0
-offset_bottom = 22.0
-mouse_filter = 2
-color = Color(0.42, 0.27, 0.13, 1)
-
-[node name="List" type="Control" parent="BookUI/Panel"]
-layout_mode = 3
-anchors_preset = 0
-offset_left = 8.0
-offset_top = 26.0
-offset_right = 200.0
-offset_bottom = 124.0
-mouse_filter = 2
-
-[node name="Hint" type="Label" parent="BookUI/Panel"]
-offset_left = 8.0
-offset_top = 129.0
-offset_right = 200.0
-offset_bottom = 141.0
-mouse_filter = 2
-theme_type_variation = &"BookHint"
-text = "E/click: brew  W/S: select  Tab: close"
-horizontal_alignment = 1
-
 [node name="Placement" type="Node2D" parent="."]
 script = ExtResource("14_placement")
 
-[node name="BuildMenu" type="CanvasLayer" parent="."]
-script = ExtResource("13_build_menu")
-
 [node name="SeedPopup" type="CanvasLayer" parent="."]
 script = ExtResource("15_seed_popup")
-
-[node name="SeedInventory" type="CanvasLayer" parent="."]
-script = ExtResource("16_seed_inventory")
-
-[node name="WorkerPanel" type="CanvasLayer" parent="."]
-script = ExtResource("17_worker_panel")
 
 [node name="FadeLayer" type="CanvasLayer" parent="."]
 layer = 10

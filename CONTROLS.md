@@ -7,37 +7,37 @@ The same list is printed to the Godot console when the game starts
 | --- | --- |
 | W A S D / Arrow keys | Move |
 | E / Space | Interact: open a station's book, brew/fuse from it, sell to a customer at a counter, pick a seed for an empty garden plot |
-| Tab | Open / close the station book |
+| Tab | Open / close the Book at Recipes (at a station: that station's recipe book) |
 | H | Hire the customer waiting in line next to you (50 gold) |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
-| B | Open / close the Build & Seed Shop (pauses the game) |
-| I | Show / hide the Seed Inventory (the seeds you own) |
-| P | Open / close the Worker panel (each worker's job, click to reassign) |
+| B | Open the Book at the Shop (stations, plots, seeds) |
+| I | Open the Book at Seeds (the seeds and herbs you own) |
+| P | Open the Book at Workers (each worker's job, click to reassign) |
 | O | Open / close the shop door |
 | N | Skip to the next phase of the day |
 | G | Debug: add 1000 gold (prints the new total to the console) |
 
-While a book is open:
+The Book (Tab / B / I / P) pauses the game while it's open. It has four
+bookmark tabs: Recipes, Shop, Seeds and Workers.
 
 | Key | Action |
 | --- | --- |
-| W / S, Up / Down | Select a recipe |
-| E / Space, or left click | Brew/fuse the selected (clicked) recipe |
-| Tab / Esc | Close the book |
+| Tab / B / I / P | Turn to that tab (or close the book if it's already showing) |
+| Left click on a bookmark | Turn to that tab |
+| Esc | Close the book |
+| W / S, Up / Down (Recipes) | Select a recipe |
+| E / Space, or left click (Recipes, at a station) | Brew/fuse the selected (clicked) recipe |
+| Left click (Shop) | Buy a seed, or start placing a station / plot |
+| Left click on a job (Workers) | Reassign that worker: it finishes its current task, then heads to the new job |
 
-While the Build & Seed Shop is open:
-
-| Key | Action |
-| --- | --- |
-| Left click | Buy the clicked station, plot or seed |
-| B / Esc | Close the shop |
-
-While placing something you bought:
+While placing stations or plots from the Shop:
 
 | Key | Action |
 | --- | --- |
-| Left click | Place it (the ghost is green where it fits) |
-| Right click / Esc | Cancel and get the gold back |
+| Left click | Drop a ghost there (green where it fits); place as many as you can afford |
+| Left click / right click on a ghost | Remove that ghost (right click elsewhere removes the last one) |
+| Enter, or the Confirm button | Pay for all the ghosts and build them |
+| Esc, or the Cancel button | Drop all the ghosts; nothing is paid |
 
 In the seed popup (E next to an empty plot):
 
@@ -45,10 +45,3 @@ In the seed popup (E next to an empty plot):
 | --- | --- |
 | Left click | Reserve the plot for that seed; a garden worker plants it (garden workers also plant empty plots on their own while you have seeds) |
 | E / Esc | Close the popup |
-
-In the Worker panel (P):
-
-| Key | Action |
-| --- | --- |
-| Left click on a job | Reassign that worker: it finishes its current task, then heads to the new job |
-| P / Esc | Close the panel |

@@ -19,6 +19,8 @@ enum State { WALK_TO_DOOR, WAIT_OUTSIDE, ENTER, WAIT_FOR_SPOT, IN_LINE, LEAVE }
 
 ## Tint after buying (walks out happy).
 const HAPPY_MODULATE := Color(0.6, 1.0, 0.6)
+## Seconds a served customer stays put (while the coins pop) before leaving.
+const SERVED_LINGER := 0.7
 
 const ARRIVE_DISTANCE := 1.0
 ## Seconds between looks for a free place in line while all are full.
@@ -45,6 +47,9 @@ var _path: Array[Vector2] = []
 var _facing := "down"
 var _place := -1  # place in the counter's line (0 = front)
 var _room: Room
+## Seconds to stay put after being served (while the coins pop) before
+## turning to leave.
+var _linger := 0.0
 
 @onready var _bubble: Node2D = $Bubble
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
@@ -100,7 +105,10 @@ func _physics_process(delta: float) -> void:
 			if _follow_path():
 				_facing = "left"  # towards the counter
 		State.LEAVE:
-			if _follow_path():
+			if _linger > 0.0:
+				_linger -= delta
+				velocity = Vector2.ZERO
+			elif _follow_path():
 				queue_free()
 	_update_animation()
 
@@ -125,6 +133,12 @@ func serve() -> void:
 	_sprite.modulate = HAPPY_MODULATE
 	served.emit(self)
 	_leave_from_counter()
+	_linger = SERVED_LINGER
+
+
+## Where coins pop out when this customer pays (global): just above the head.
+func head_position() -> Vector2:
+	return _bubble.global_position + Vector2(0, 4)
 
 
 ## Hired by the player (Hiring): leave the queue and disappear; a Worker
