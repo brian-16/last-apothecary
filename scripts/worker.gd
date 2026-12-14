@@ -12,9 +12,13 @@ extends CharacterBody2D
 ##        the herbs to the basket and deposit them (adds that herb type,
 ##        e.g. "Mint", to the Inventory);
 ##     2. a plot the player reserved with a seed (Crop.reserve): plant it;
-##     3. nothing to do: wander about the beds, dropping the stroll the
+##     3. an empty plot, if there are seeds in the Inventory: grab one (the
+##        type you have most of; it is taken from the Inventory and the
+##        plot is reserved for it), walk over and plant it;
+##     4. nothing to do: wander about the beds, dropping the stroll the
 ##        moment a job turns up.
-##    Empty plots nobody has picked a seed for are left alone.
+##    So a garden worker keeps the beds going on its own: plant, wait for
+##    the crop to ripen, harvest, plant again, for as long as seeds last.
 ##  - Brewer / Fuser: stands at a Cauldron / Seed Forge (the nearest one no
 ##    other worker has taken). Recipes the player starts from the book are
 ##    run by the worker (the player can walk away), and whenever the station
@@ -445,6 +449,10 @@ func _choose_task() -> void:
 		_plot = _find_plot(Job.PLANT)
 		if _plot:
 			_job = Job.PLANT
+			if _plot.can_reserve():  # an empty bed: grab a seed for it
+				var seed_id := _seed_to_plant()
+				_plot.reserve(seed_id)
+				print("%s grabs a %s for %s" % [_who(), Inventory.display_name(seed_id), _plot.name])
 	if _job == Job.NONE:
 		_enter_state(State.WANDER)
 		return
@@ -468,20 +476,38 @@ func _has_job() -> bool:
 	return _find_plot(Job.HARVEST) != null or _find_plot(Job.PLANT) != null
 
 
-## A random plot needing this job (ripe for HARVEST, reserved for PLANT)
-## that no other worker has claimed, or null if none.
+## A random plot needing this job that no other worker has claimed, or
+## null if none: ripe for HARVEST; for PLANT a reserved plot, else an empty
+## one as long as there's a seed to plant in it.
 func _find_plot(job: Job) -> Crop:
+	if job == Job.HARVEST:
+		return _free_plot(func(crop: Crop) -> bool: return crop.is_ready())
+	var reserved := _free_plot(func(crop: Crop) -> bool: return crop.is_reserved())
+	if reserved or _seed_to_plant() == "":
+		return reserved
+	return _free_plot(func(crop: Crop) -> bool: return crop.can_reserve())
+
+
+func _free_plot(wanted: Callable) -> Crop:
 	var found: Array[Crop] = []
 	for child in plots.get_children():
 		var crop := child as Crop
-		if crop == null or crop.is_queued_for_deletion():
-			continue
-		if not (crop.is_ready() if job == Job.HARVEST else crop.is_reserved()):
+		if crop == null or crop.is_queued_for_deletion() or not wanted.call(crop):
 			continue
 		var holder: Variant = _plot_claims.get(crop)
 		if holder == null or not is_instance_valid(holder) or holder == self:
 			found.append(crop)
 	return found.pick_random() if not found.is_empty() else null
+
+
+## The seed type in stock that there's most of, or "" if none.
+func _seed_to_plant() -> String:
+	var best := ""
+	for type in Inventory.seed_types:
+		var n := Inventory.count(type.id)
+		if n > 0 and (best == "" or n > Inventory.count(best)):
+			best = type.id
+	return best
 
 
 ## Somewhere among the farm beds (the plots' bounding box, plus a margin).
@@ -580,6 +606,40 @@ func _show_carried() -> void:
 		return
 	var icon_path: String = Inventory.type_info(_potions[0]).get("icon", "")
 	_bubble.show_item(load(icon_path) as Texture2D if icon_path != "" else null, _potions.size())
+
+
+## Short description of what the worker is doing (Worker panel).
+func status() -> String:
+	match state:
+		State.IDLE, State.WANDER:
+			return "Idle"
+		State.WALK_TO_PLOT:
+			return "Going to %s" % ("harvest" if _job == Job.HARVEST else "plant")
+		State.PLANT:
+			return "Planting"
+		State.HARVEST:
+			return "Harvesting"
+		State.WALK_TO_BASKET, State.DEPOSIT:
+			return "Carrying herbs"
+		State.CHANGING_ROOM:
+			return "Going through the door"
+		State.AT_STATION:
+			return "%sing" % occupied_station.job_name.trim_suffix("e") if occupied_station else "At its station"
+		State.ON_CALL:
+			return "Waiting for customers"
+		State.TAKE_POTION:
+			return "Fetching a potion"
+		State.SERVING:
+			return "Serving"
+		State.STOCK_SHELF:
+			return "Stocking a shelf"
+	if _next_room:
+		return "Walking to the %s" % _next_room.room_id
+	if _customer:
+		return "Serving"
+	if not _potions.is_empty():
+		return "Carrying potions"
+	return "Walking"
 
 
 func _who() -> String:

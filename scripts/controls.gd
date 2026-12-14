@@ -15,6 +15,8 @@ const ACTIONS: Array[Array] = [
 	["hire", "Hire the customer waiting in line next to you (50 gold)"],
 	["assign_worker", "Cycle the nearby worker's job: Garden > Brewer > Fuser > Server"],
 	["build_menu", "Open / close the Build & Seed Shop (pauses the game)"],
+	["seed_inventory", "Show / hide the Seed Inventory"],
+	["worker_panel", "Open / close the Worker panel (reassign workers)"],
 	["toggle_door", "Open / close the shop door"],
 	["next_phase", "Skip to the next phase of the day"],
 	["debug_gold", "Debug: add 1000 gold"],
@@ -29,6 +31,7 @@ const EXTRAS: Array[Array] = [
 	["Left click (placing)", "Place the bought station / plot"],
 	["Right click / Esc (placing)", "Cancel placing (refunds the gold)"],
 	["Left click (seed popup)", "Plant the clicked seed in the plot"],
+	["Left click (Worker panel)", "Give that worker the clicked job"],
 ]
 
 
