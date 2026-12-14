@@ -29,6 +29,11 @@ extends Node2D
 ## walks over), and whoever uses the piece is re-routed to its new spot
 ## (Worker.on_furniture_moved).
 ##
+## Turning counters round: R while placing or moving a Customer Counter
+## flips which side customers line up on (the ghost shows it); a right
+## click on a placed counter with nobody in line flips it in place, if its
+## new spots are open and reachable.
+##
 ## Selling: a quick click (no drag) on a piece pops a "Sell +Ng" button
 ## over it (a Cauldron or Seed Forge opens its book instead, which has
 ## the Sell button with its queue): SELL_REFUND of its build price comes back. Its potions move to
@@ -83,6 +88,8 @@ var _hint: Label
 var _pending: Array[Vector2i] = []
 var _pending_sprites: Array[Sprite2D] = []
 var _pending_room: Room
+## The counter being placed / moved is turned round (CustomerCounter.flipped).
+var _flip := false
 var _bar: Control
 var _summary: Label
 var _confirm: Button
@@ -156,6 +163,7 @@ func is_dragging() -> bool:
 func begin(kind: String, price: int) -> void:
 	_kind = kind
 	_price = price
+	_flip = false
 	_ghost.texture = _kinds[kind].texture
 	_hint.visible = true
 	_bar.visible = true
@@ -189,10 +197,13 @@ func confirm() -> void:
 	print("Bought %d %s for %d gold" % [_pending.size(), _plural(), total])
 	Ledger.record_build(total)
 	var cells := _pending.duplicate()
+	var flips: Array[bool] = []
+	for sprite in _pending_sprites:
+		flips.append(sprite.flip_h)
 	_room = _pending_room
 	_clear_pending()
-	for cell: Vector2i in cells:
-		_place_at(cell)
+	for i in cells.size():
+		_place_at(cells[i], flips[i])
 	_end()
 
 
@@ -250,6 +261,8 @@ func _process(delta: float) -> void:
 		_hint.text = "Not enough gold for another - Enter: confirm   Esc: cancel"
 	else:
 		_hint.text = "Click: place   Click a ghost / right click: remove   Enter: confirm"
+		if _kind == "customer_counter":
+			_hint.text += "   R: turn"
 
 
 ## Snaps the ghost to the cell under a (global) point and checks it.
@@ -259,6 +272,7 @@ func _aim(point: Vector2) -> void:
 	_valid = _can_place(_cell) and _can_afford_another()
 	var rect := _footprint_rect(_cell)
 	_ghost.visible = true
+	_ghost.flip_h = _flip and _kind == "customer_counter"
 	_ghost.modulate = VALID_COLOR if _valid else INVALID_COLOR
 	var tex_size := _ghost.texture.get_size()
 	# Bottom-aligned and centred on the footprint (tall art rises above it).
@@ -314,12 +328,48 @@ func _unhandled_input(event: InputEvent) -> void:
 				print("Can't place the %s there" % _kinds[_kind].label)
 		return
 	var key := event as InputEventKey
+	if _rotate_key(event):
+		return
 	if key and key.pressed and not key.echo and (key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER):
 		get_viewport().set_input_as_handled()
 		confirm()
 	elif event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		cancel()
+
+
+## R while placing or moving a counter turns it round. True if used.
+func _rotate_key(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo or key.keycode != KEY_R or _kind != "customer_counter":
+		return false
+	get_viewport().set_input_as_handled()
+	_flip = not _flip
+	print("Counter turned: customers on the %s" % ("left" if _flip else "right"))
+	if _room:
+		_aim(get_global_mouse_position())
+	return true
+
+
+## Turns a placed counter round where it stands (right click on it), if
+## nobody is in line and its new spots are open and reachable.
+func flip_counter(counter: CustomerCounter) -> bool:
+	if counter.queue_size() > 0:
+		print("Can't turn %s - customers are lined up at it" % counter.name)
+		return false
+	var room := _room_of(counter)
+	var spots := CustomerCounter.spots_at(counter.global_position, not counter.flipped)
+	for point in spots:
+		var cell := room.cell_of(point)
+		if not room.contains(point) or not room.is_buildable(cell) or not room.is_cell_open(cell) \
+				or not room.is_reachable(room.get_spawn_position(&"garden"), point):
+			print("Can't turn %s - no room on the other side" % counter.name)
+			return false
+	counter.flipped = not counter.flipped
+	print("Turned %s: customers on the %s" % [counter.name, "left" if counter.flipped else "right"])
+	for worker in get_tree().get_nodes_in_group("workers"):
+		(worker as Worker).on_furniture_moved(counter)
+	return true
 
 
 ## Index of the ghost whose footprint covers a cell, or -1.
@@ -337,6 +387,7 @@ func _add_pending(cell: Vector2i) -> void:
 	_pending.append(cell)
 	var sprite := Sprite2D.new()
 	sprite.texture = _ghost.texture
+	sprite.flip_h = _ghost.flip_h
 	sprite.centered = false
 	sprite.modulate = PENDING_COLOR
 	sprite.global_position = _ghost.global_position
@@ -394,7 +445,7 @@ func _origin(cell: Vector2i) -> Vector2:
 
 
 ## Where people will stand to use the new piece (global).
-func _access_points(cell: Vector2i) -> Array[Vector2]:
+func _access_points(cell: Vector2i, flip := _flip) -> Array[Vector2]:
 	var origin := _origin(cell)
 	match _kind:
 		"cauldron", "seed_forge":
@@ -402,10 +453,7 @@ func _access_points(cell: Vector2i) -> Array[Vector2]:
 		"display_shelf":
 			return [origin + PotionDisplay.STAND_OFFSET]
 		"customer_counter":
-			var points: Array[Vector2] = [origin + CustomerCounter.STAFF_SPOT]
-			for i in CustomerCounter.QUEUE_LENGTH:
-				points.append(origin + CustomerCounter.FRONT_SPOT + CustomerCounter.QUEUE_STEP * i)
-			return points
+			return CustomerCounter.spots_at(origin, flip)
 	return []
 
 
@@ -464,8 +512,8 @@ func _can_place(cell: Vector2i) -> bool:
 		taken[c] = true
 	var spots := _working_spots()
 	if _pending_room == _room:
-		for ghost in _pending:
-			spots.append_array(_access_points(ghost))
+		for i in _pending.size():
+			spots.append_array(_access_points(_pending[i], _pending_sprites[i].flip_h))
 	for point in spots:
 		if taken.has(_room.cell_of(point)):
 			return false  # on someone's working spot
@@ -503,7 +551,7 @@ func _keeps_spots_reachable(footprint: Array[Vector2i], spots: Array[Vector2]) -
 # --- Placing -----------------------------------------------------------------------
 
 ## Builds one piece with its top-left at a cell (already paid for).
-func _place_at(cell: Vector2i) -> void:
+func _place_at(cell: Vector2i, flip := false) -> void:
 	var label: String = _kinds[_kind].label
 	var origin := _origin(cell)
 	var node: Node2D
@@ -524,6 +572,7 @@ func _place_at(cell: Vector2i) -> void:
 			node = SHELF_SCENE.instantiate()
 		"customer_counter":
 			node = COUNTER_SCENE.instantiate()
+			(node as CustomerCounter).flipped = flip
 		"harvest_basket":
 			node = BASKET_SCENE.instantiate()
 	var parent: Node = _room.get_node_or_null("Counters") if _kind == "customer_counter" else _room
@@ -678,6 +727,13 @@ func _drag_input(event: InputEvent) -> bool:
 			get_viewport().set_input_as_handled()
 			_end_drag(false)
 			return true
+		if click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and _press_node == null:
+			var counter := _movable_at(point) as CustomerCounter
+			if counter and not _character_at(point):
+				get_viewport().set_input_as_handled()
+				hide_sell_button()
+				flip_counter(counter)
+				return true
 		return false
 	var motion := event as InputEventMouseMotion
 	if motion and _press_node and _drag_node == null:
@@ -685,6 +741,8 @@ func _drag_input(event: InputEvent) -> bool:
 		if point.distance_to(_press_pos) >= DRAG_SLOP:
 			_start_drag(_press_node)
 		return false
+	if _drag_node and _rotate_key(event):
+		return true
 	if _drag_node and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		_end_drag(false)
@@ -708,6 +766,7 @@ func _start_drag(node: Node2D) -> void:
 	_drag_node = node
 	_drag_from = node.global_position
 	_kind = kind
+	_flip = node is CustomerCounter and (node as CustomerCounter).flipped
 	_price = 0
 	_room = _room_of(node)
 	_ghost.texture = _kinds[kind].texture
@@ -715,6 +774,8 @@ func _start_drag(node: Node2D) -> void:
 	_set_solid(node, false)
 	_hint.visible = true
 	_hint.text = "Release to put the %s down   Right click / Esc: put it back" % _kinds[kind].label
+	if node is CustomerCounter:
+		_hint.text += "   R: turn"
 	print("Picked up %s" % node.name)
 
 
@@ -729,7 +790,8 @@ func _process_drag() -> void:
 func _drop(point: Vector2) -> void:
 	_aim(point)
 	var node := _drag_node
-	if _origin(_cell).distance_to(_drag_from) < 1.0:
+	var turned := node is CustomerCounter and (node as CustomerCounter).flipped != _flip
+	if _origin(_cell).distance_to(_drag_from) < 1.0 and not turned:
 		# Put straight back down where it was: that was a click, not a move.
 		_end_drag(false, true)
 		show_sell_button(node)
@@ -746,6 +808,8 @@ func _end_drag(move: bool, quiet := false) -> void:
 		var old_cells := _cells_of(node)
 		if move:
 			node.global_position = _origin(_cell)
+			if node is CustomerCounter:
+				(node as CustomerCounter).flipped = _flip
 			print("Moved %s to %s" % [node.name, room.to_local(node.global_position)])
 			if node is Station:
 				(node as Station).relocated()

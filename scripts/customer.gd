@@ -37,6 +37,8 @@ var state: State = State.WALK_TO_DOOR
 var price_multiplier := 1.0
 ## The counter whose line this customer is in, or null.
 var counter: CustomerCounter
+## Bought a potion and is on the way out (can still be hired: Hiring).
+var satisfied := false
 
 var _speed: float
 var _wait_time: float
@@ -106,7 +108,7 @@ func _physics_process(delta: float) -> void:
 				_place = place
 				_path = _route(counter.spot_for(_place, look))
 			if _follow_path():
-				_facing = "left"  # towards the counter
+				_facing = counter.customer_facing()  # towards the counter
 		State.LEAVE:
 			if _linger > 0.0:
 				_linger -= delta
@@ -131,9 +133,26 @@ func waited_time() -> float:
 	return _patience - _patience_left if is_in_line() else 0.0
 
 
+## Can be hired now: waiting inside, or a happy customer who just paid and
+## hasn't left yet.
+func can_be_hired() -> bool:
+	if is_queued_for_deletion():
+		return false
+	return is_in_line() or (satisfied and state == State.LEAVE)
+
+
+## Where a Worker hired from this customer starts: where they stand, or
+## just inside the door if they're already on their way out of it.
+func hire_spot() -> Vector2:
+	if state == State.LEAVE and _linger <= 0.0 and _path.size() <= 2:
+		return spawner.inside_position()
+	return global_position
+
+
 ## Called when a sale is made: a little hop of joy, a heart in a speech
 ## bubble over their head, and they walk out.
 func serve() -> void:
+	satisfied = true
 	served.emit(self)
 	_show_happy()
 	_leave_from_counter()

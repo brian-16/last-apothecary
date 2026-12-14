@@ -134,6 +134,7 @@ var preferred_station: Station
 var _shelf: PotionDisplay  # shelf being walked to (to take from or stock)
 var _customer: Customer
 var _facing := "down"
+var _call_facing := "right"  # towards the counter it waits on call by
 var _garden: Room
 var _store: Room
 
@@ -548,13 +549,13 @@ func _enter_state(new_state: State) -> void:
 			_wait_left = 0.0
 		State.ON_CALL:
 			_wait_left = _idle_time * randf_range(1.0, 2.0)
-			_facing = "right"  # towards the counters
+			_facing = _call_facing  # towards the counters
 		State.TAKE_POTION:
 			_wait_left = _stock_time
 			_facing = "up"  # towards the shelf
 		State.SERVING:
 			_wait_left = _serve_time
-			_facing = "right"  # across the counter
+			_facing = _customer.counter.staff_facing() if _customer and is_instance_valid(_customer.counter) else "right"  # across the counter
 		State.STOCK_SHELF:
 			_wait_left = _stock_time
 			_facing = "up"
@@ -580,7 +581,7 @@ func _choose_task() -> void:
 			_job = Job.PLANT
 			if _plot.can_reserve():  # an empty bed: grab a seed for it
 				var seed_id := _seed_to_plant()
-				_plot.reserve(seed_id)
+				_plot.reserve(seed_id, false)  # carried over in hand (bubble)
 				print("%s grabs a %s for %s" % [_who(), Inventory.display_name(seed_id), _plot.name])
 	if _job == Job.NONE:
 		_enter_state(State.WANDER)
@@ -589,16 +590,37 @@ func _choose_task() -> void:
 	_enter_state(State.WALK_TO_PLOT)
 
 
-## Sows the claimed plot with the seed the player picked for it.
+## Sows the claimed plot with its seed (dropped from the worker's hand
+## into the dirt): the crop starts growing only now.
 func _plant() -> void:
 	if not _plot.is_reserved():
 		return  # nothing to plant any more
 	var seed_name := Inventory.display_name(_plot.reserved_seed)
+	_drop_seed(_plot.reserved_seed)
 	var herb := _plot.reserved_herb()
 	if herb == "":
 		herb = Inventory.random_type(Inventory.HERB)
 	_plot.plant(herb)
 	print("Worker planted %s in %s (%s)" % [herb, _plot.name, seed_name])
+
+
+## The seed in hand falls from over the worker's head into the bed.
+func _drop_seed(seed_id: String) -> void:
+	var icon := _icon_of(seed_id)
+	if icon == null or not is_instance_valid(_plot):
+		return
+	var seed := Sprite2D.new()
+	seed.texture = icon
+	seed.scale = Vector2(0.75, 0.75)
+	seed.z_index = 6
+	get_parent().add_child(seed)
+	seed.global_position = _bubble.global_position + Vector2(0, -13)
+	var target := _plot.get_global_rect().get_center()
+	var fall := seed.create_tween().set_parallel()
+	fall.tween_property(seed, "global_position", target, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_property(seed, "scale", Vector2(0.4, 0.4), 0.3)
+	fall.chain().tween_property(seed, "modulate:a", 0.0, 0.15)
+	fall.chain().tween_callback(seed.queue_free)
 
 
 func _has_job() -> bool:
@@ -822,6 +844,9 @@ func _show_carried() -> void:
 ## sickle while harvesting, the herb while carrying it to the basket;
 ## gone once the herb is in the basket or the worker moves on.
 func _update_action_bubble() -> void:
+	if state == State.WALK_TO_PLOT and _job == Job.PLANT and is_instance_valid(_plot) and _plot.is_reserved():
+		_bubble.show_carried("seed", _icon_of(_plot.reserved_seed))  # in hand on the way
+		return
 	match state:
 		State.PLANT:
 			var seed_id: String = _plot.reserved_seed if is_instance_valid(_plot) else ""
@@ -831,7 +856,7 @@ func _update_action_bubble() -> void:
 		State.WALK_TO_BASKET, State.WAIT_BASKET:
 			_bubble.show_carried("herb", _icon_of(_carrying), _herbs_per_trip)
 		_:
-			if _bubble.action in ["plant", "harvest", "herb"]:
+			if _bubble.action in ["seed", "plant", "harvest", "herb"]:
 				_bubble.clear()
 
 
@@ -901,8 +926,9 @@ func _go_on_call() -> void:
 		_enter_state(State.ON_CALL)
 		return
 	var counter: CustomerCounter = counters.pick_random()
-	var spot := _store.random_open_point(Rect2(counter.staff_position() + Vector2(-36, -20), Vector2(30, 36)))
-	_walk(_route(spot), State.ON_CALL)
+	_call_facing = counter.staff_facing()
+	var area := Rect2(counter.staff_position() + Vector2(-36 if not counter.flipped else 6, -20), Vector2(30, 36))
+	_walk(_route(_store.random_open_point(area)), State.ON_CALL)
 
 
 ## On call: serve anyone at the front of a line at once; now and then

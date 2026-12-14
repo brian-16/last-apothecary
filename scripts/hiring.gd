@@ -2,8 +2,9 @@ class_name Hiring
 extends Node
 ## Hiring and staff management (design doc §10).
 ##  - Clicking a customer waiting inside (in a line, or for a place in
-##    one) pops a "Hire" button over their head, wherever the player is;
-##    clicking it hires them. Clicking anywhere else hides it.
+##    one), or a happy one who just paid and is walking out, pops a "Hire"
+##    button over their head, wherever the player is; clicking it hires
+##    them (Customer.can_be_hired). Clicking anywhere else hides it.
 ##  - "hire" (H) next to a customer waiting in a counter line (within
 ##    hiring.hire_range) hires them: they leave the queue, the player pays
 ##    hiring.cost gold, and they become a Worker on the spot, keeping their
@@ -88,7 +89,7 @@ func hire_customer(customer: Customer) -> Worker:
 	var room := customer.get_parent()
 	while room and not room is Room:
 		room = room.get_parent()
-	var spot := customer.global_position
+	var spot := customer.hire_spot()
 	customer.leave_to_work()
 	var worker: Worker = worker_scene.instantiate()
 	worker.trait_id = t.get("id", "")
@@ -113,10 +114,12 @@ func _worker_at(point: Vector2) -> Worker:
 	return null
 
 
-## The waiting customer whose body is under a (global) point, or null.
+## The hireable customer (Customer.can_be_hired) whose body is under a
+## (global) point, or null.
 func _customer_at(point: Vector2) -> Customer:
-	for node in get_tree().get_nodes_in_group("counter_service"):
-		for customer in (node as CounterService).customers_in_line():
+	for node in get_tree().get_nodes_in_group("customers"):
+		var customer := node as Customer
+		if customer and customer.can_be_hired() and customer.is_visible_in_tree():
 			var feet := customer.global_position
 			var raise := CharacterLooks.head_raise(customer.look)
 			if Rect2(feet + Vector2(-8, -24 - raise), Vector2(16, 28 + raise)).has_point(point):
@@ -152,13 +155,13 @@ func hide_hire_button() -> void:
 
 func _on_hire_pressed(customer: Customer) -> void:
 	hide_hire_button()
-	if is_instance_valid(customer) and customer.is_in_line():
+	if is_instance_valid(customer) and customer.can_be_hired():
 		hire_customer(customer)
 
 
 func _process(_delta: float) -> void:
-	# The customer left the line (served, gave up): drop their button.
-	if _popup_customer and (not is_instance_valid(_popup_customer) or not _popup_customer.is_in_line()):
+	# The customer can't be hired any more (gave up, gone): drop their button.
+	if _popup_customer and (not is_instance_valid(_popup_customer) or not _popup_customer.can_be_hired()):
 		hide_hire_button()
 
 

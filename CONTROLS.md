@@ -9,11 +9,12 @@ The same list is printed to the Godot console when the game starts
 | E / Space | Interact: open a station's book, brew/fuse from it, sell to a customer at a counter, pick a seed for an empty garden plot |
 | Tab | Open / close the Book at Recipes (at a station: that station's recipe book) |
 | H | Hire the customer waiting in line next to you (50 gold) |
-| Left click on a waiting customer | Pops a Hire button over their head (from anywhere); click it to hire them |
+| Left click on a waiting customer (or one walking out after paying) | Pops a Hire button over their head (from anywhere); click it to hire them |
 | Left click on a worker | Opens its menu: change its job (Garden / Brewer / Fuser / Server) or Fire it |
 | Left click on a Cauldron / Seed Forge | Opens its book: queue a recipe, Auto on/off, post a worker there (< >), Sell |
 | Left click on other furniture | Pops a Sell button over it: sell it back for 33% of its price |
-| Left drag on furniture | Pick up a Cauldron, Seed Forge, Display Shelf, Counter or Harvest Basket and drop it somewhere else (right click / Esc puts it back) |
+| Left drag on furniture | Pick up a Cauldron, Seed Forge, Display Shelf, Counter or Harvest Basket and drop it somewhere else (right click / Esc puts it back; R turns a counter round) |
+| Right click on a Customer Counter | Turn it round: customers line up on the other side (nobody may be in line) |
 | Esc | Pause menu: Settings (master volume, fullscreen) and Controls; pauses the game |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
 | B | Open the Book at the Shop (stations, plots, seeds) |
@@ -31,7 +32,7 @@ tabs: Recipes, Shop, Seeds and Workers.
 | --- | --- |
 | Tab / B / I / P | Turn to that tab (or close the book if it's already showing) |
 | Left click on a bookmark | Turn to that tab |
-| Esc | Close the book |
+| Esc, the X button, or a click outside the book | Close the book |
 | W / S, Up / Down (Recipes) | Select a recipe |
 | Left click (Recipes, a station's book) | Queue that recipe: the station's worker makes only it (Auto off) |
 | E / Space (Recipes, standing at the station) | Brew/fuse the selected recipe yourself |
@@ -52,6 +53,7 @@ While placing stations, plots or baskets from the Shop:
 | Left click / right click on a ghost | Remove that ghost (right click elsewhere removes the last one) |
 | Enter, or the Confirm button | Pay for all the ghosts and build them |
 | Esc, or the Cancel button | Drop all the ghosts; nothing is paid |
+| R (placing a Customer Counter) | Turn it round: customers line up on the left, staff serve from the right |
 
 In the seed popup (E next to an empty plot):
 

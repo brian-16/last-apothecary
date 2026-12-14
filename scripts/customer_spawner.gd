@@ -123,3 +123,4 @@ func _on_walked_out(_customer: Customer, reason: String) -> void:
 		print("(No penalty: door closed on schedule)")
 		return
 	Rating.record_walkout()
+	Ledger.record_walkout()

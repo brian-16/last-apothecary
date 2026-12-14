@@ -2,7 +2,9 @@ class_name EndOfDayPanel
 extends CanvasLayer
 ## The End of Day summary, shown when Evening starts (DayCycle): money made
 ## from sales, money spent on building and seeds (and hiring), wages paid
-## and the net profit, from the Ledger. The game keeps running; Close (or
+## and the net profit, from the Ledger; then Customer Satisfaction: the
+## share of today's customers who were served (served vs walked out) and
+## the shop's star rating out of 5. The game keeps running; Close (or
 ## the next morning) hides it. Updates live while open, so late sales in the
 ## evening still count.
 
@@ -14,6 +16,7 @@ var _hire_row: Control
 var _refund_row: Control
 var _merchant_row: Control
 var _net: Label
+var _satisfaction_detail: Label
 var _day := 0
 
 
@@ -71,6 +74,10 @@ func _build() -> void:
 	_net.add_theme_font_size_override("font_size", 12)
 	net_row.add_child(_net)
 	list.add_child(net_row)
+	list.add_child(UiKit.rule(180))
+	_add_row(list, "satisfaction", "Customer Satisfaction")
+	_satisfaction_detail = UiKit.label("", UiKit.INK_LIGHT)
+	list.add_child(_satisfaction_detail)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(bottom)
@@ -111,6 +118,12 @@ func refresh() -> void:
 	(_rows.wages_name as Label).text = "Wages Paid (%d worker%s)" % [Ledger.wage_workers, "" if Ledger.wage_workers == 1 else "s"]
 	(_rows.wages as Label).text = "-%dg" % Ledger.wages
 	(_rows.wages as Label).add_theme_color_override("font_color", UiKit.BAD)
+	var happy := Ledger.satisfaction()
+	var sat := _rows.satisfaction as Label
+	sat.text = "%d%%" % roundi(happy * 100.0) if happy >= 0.0 else "-"
+	sat.add_theme_color_override("font_color", UiKit.GOOD if happy >= 0.7 or happy < 0.0 else UiKit.BAD)
+	_satisfaction_detail.text = "%d served, %d walked out   Rating %.1f / 5.0" % [
+		Ledger.sale_count, Ledger.walkouts, Rating.stars]
 	var net := Ledger.net()
 	_net.text = ("+%dg" if net >= 0 else "-%dg") % absi(net)
 	_net.add_theme_color_override("font_color", UiKit.GOOD if net >= 0 else UiKit.BAD)

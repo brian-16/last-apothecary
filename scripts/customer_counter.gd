@@ -6,6 +6,10 @@ extends StaticBody2D
 ## serve from the left side, standing at staff_position(). The store starts
 ## with a few; more are bought from the Build menu.
 ##
+## Counters can be turned round (flipped: Placement, R while placing or
+## moving one, or right click on a placed one): customers then line up on
+## the left and staff serve from the right.
+##
 ## Origin: the bottom centre of its 16x32 footprint (its Y-sort origin).
 ## Solid on layers 1 (walls: player, workers) and 5 (furniture: customers).
 
@@ -22,11 +26,50 @@ const HALF_WIDTH := 8.0
 ## Footprint used for placement (one cell wide, two deep).
 const FOOTPRINT := Vector2(16, 32)
 
+## Turned round: customers on the left, staff on the right.
+@export var flipped := false:
+	set(value):
+		flipped = value
+		if is_node_ready():
+			_apply_flip()
+
 var _queue: Array[Customer] = []
 
 
 func _ready() -> void:
 	add_to_group("customer_counters")
+	_apply_flip()
+
+
+## +1 (customers on the right) or -1 (flipped).
+func side() -> float:
+	return -1.0 if flipped else 1.0
+
+
+## Mirrors the bar's art so its customer side faces the line.
+func _apply_flip() -> void:
+	for part: Sprite2D in [$Top, $Bottom]:
+		part.flip_h = flipped
+
+
+## Where customers / staff stand round a counter whose origin is at origin
+## (global): [staff spot, front of the line, next place, ...].
+static func spots_at(origin: Vector2, is_flipped: bool) -> Array[Vector2]:
+	var s := -1.0 if is_flipped else 1.0
+	var points: Array[Vector2] = [origin + Vector2(STAFF_SPOT.x * s, STAFF_SPOT.y)]
+	for i in QUEUE_LENGTH:
+		points.append(origin + Vector2((FRONT_SPOT.x + QUEUE_STEP.x * i) * s, FRONT_SPOT.y + QUEUE_STEP.y * i))
+	return points
+
+
+## The way a customer in line faces (towards the bar).
+func customer_facing() -> String:
+	return "right" if flipped else "left"
+
+
+## The way a worker serving faces (across the bar).
+func staff_facing() -> String:
+	return "left" if flipped else "right"
 
 
 static func all(tree: SceneTree) -> Array[CustomerCounter]:
@@ -74,23 +117,23 @@ func place_of(customer: Customer) -> int:
 
 ## Where the customer at a place in line stands (global).
 func spot_position(place: int) -> Vector2:
-	return global_position + FRONT_SPOT + QUEUE_STEP * place
+	return spots_at(global_position, flipped)[place + 1]
 
 
 ## Where a worker stands to serve (global).
 func staff_position() -> Vector2:
-	return global_position + STAFF_SPOT
+	return spots_at(global_position, flipped)[0]
 
 
 ## spot_position() for a customer of this look: wide characters (an Orc,
 ## an Elemental) stand a little further out so they don't overlap the bar.
 func spot_for(place: int, look: StringName) -> Vector2:
-	return spot_position(place) + Vector2(CharacterLooks.side_clearance(look, FRONT_SPOT.x - HALF_WIDTH), 0)
+	return spot_position(place) + Vector2(CharacterLooks.side_clearance(look, FRONT_SPOT.x - HALF_WIDTH) * side(), 0)
 
 
 ## staff_position() for a worker of this look (see spot_for).
 func staff_spot_for(look: StringName) -> Vector2:
-	return staff_position() - Vector2(CharacterLooks.side_clearance(look, -STAFF_SPOT.x - HALF_WIDTH), 0)
+	return staff_position() - Vector2(CharacterLooks.side_clearance(look, -STAFF_SPOT.x - HALF_WIDTH) * side(), 0)
 
 
 func _prune() -> void:

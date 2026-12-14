@@ -33,6 +33,9 @@ func _ready() -> void:
 	var auto_buy := SeedAutoBuy.new()
 	auto_buy.name = "SeedAutoBuy"
 	add_child(auto_buy)
+	var harvest_feed: CanvasLayer = preload("res://scripts/harvest_feed.gd").new()
+	harvest_feed.name = "HarvestFeed"
+	add_child(harvest_feed)
 	_style_hud()
 	for room: Room in $Rooms.get_children():
 		_rooms[room.room_id] = room

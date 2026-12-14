@@ -26,7 +26,7 @@ const ACTIONS: Array[Array] = [
 const EXTRAS: Array[Array] = [
 	["Tab / B / I / P (book open)", "Turn to that tab (closes the book if it's showing)"],
 	["Esc", "Pause menu: settings and controls (pauses the game)"],
-	["Esc (book open)", "Close the book (the game keeps running behind it)"],
+	["Esc / X / click outside (book)", "Close the book (the game keeps running behind it)"],
 	["Left click (book tabs)", "Turn to the clicked tab"],
 	["W / S, E (Recipes)", "Select a recipe, brew it yourself (standing at a station)"],
 	["Left click (a station's recipe)", "Queue it for the station's worker (Auto off)"],
@@ -38,6 +38,8 @@ const EXTRAS: Array[Array] = [
 	["Left click (Sell)", "Sell one herb or potion to the merchant, or All of that kind"],
 	["Left click (placing)", "Drop a ghost there (click a ghost to remove it)"],
 	["Right click (placing)", "Remove the ghost under the mouse (or the last one)"],
+	["R (placing / moving a counter)", "Turn the counter round (customers on the other side)"],
+	["Right click (a counter)", "Turn a placed counter round (nobody in line)"],
 	["Enter (placing)", "Confirm: pay for all the ghosts and build them"],
 	["Esc (placing)", "Cancel: drop all the ghosts, nothing is paid"],
 	["Left click (seed popup)", "Plant the clicked seed in the plot"],
@@ -45,7 +47,7 @@ const EXTRAS: Array[Array] = [
 	["Left click (Cauldron / Forge)", "Open its book: queue, Auto, worker, Sell"],
 	["Left click (other furniture)", "Show a Sell button over it (33% of its price back)"],
 	["Left click (a worker)", "Open its menu: change its job, or fire it"],
-	["Left click (a customer in line)", "Show a Hire button over them; click it to hire"],
+	["Left click (a customer)", "Show a Hire button (waiting, or just paid); click it to hire"],
 ]
 
 

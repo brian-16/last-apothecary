@@ -65,12 +65,16 @@ func can_reserve() -> bool:
 	return stage == Stage.EMPTY and reserved_seed == ""
 
 
-## The player picked a seed for this plot: takes one from the Inventory and
-## marks the plot for a worker to plant. Returns false if there's none left.
-func reserve(seed_id: String) -> bool:
+## A seed is taken from the Inventory for this plot and it's held for a
+## worker to plant. The player picking one leaves a seed-bag marker on the
+## bed (show_marker); a Gardener grabbing one carries it over in its hand
+## instead (no marker). Returns false if there's none left.
+func reserve(seed_id: String, show_marker := true) -> bool:
 	if not can_reserve() or not Inventory.remove_all({seed_id: 1}):
 		return false
 	reserved_seed = seed_id
+	if not show_marker:
+		return true
 	if _marker == null:
 		_marker = Sprite2D.new()
 		_marker.name = "SeedMarker"
@@ -110,6 +114,8 @@ func plant(herb_id: String) -> void:
 ## returns the herb type that was growing.
 func harvest() -> String:
 	var picked := herb
+	if picked != "":
+		get_tree().call_group("harvest_feed", "on_harvested", picked)
 	herb = ""
 	_elapsed = 0.0
 	_set_stage(Stage.EMPTY)

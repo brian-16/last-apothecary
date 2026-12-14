@@ -17,7 +17,8 @@ extends Area2D
 ## the queued recipe, waiting while its ingredients are out of stock; with
 ## Auto on it makes the most valuable thing it has the ingredients for
 ## (pick_auto_recipe). Gardeners plant for the queued recipes
-## (herb_demand). A new station starts on Auto.
+## (herb_demand). A new station starts on Auto. While a job runs, its
+## product's icon floats over the station.
 ##
 ## Cancellation Rule (design doc §2): the job needs its occupant for the full
 ## duration. If the occupant is off the station for longer than
@@ -65,9 +66,12 @@ var _moved_grace := 0.0
 ## Seconds a moved station waits for its worker to arrive.
 const MOVED_GRACE := 8.0
 
-## Shows the queued recipe's product over the station (hidden on Auto).
-var _queue_icon: Sprite2D
-const QUEUE_ICON_POS := Vector2(13, -13)
+## The potion / seed being made, floating over the station while a job
+## runs (hidden when idle).
+var _craft_icon: Sprite2D
+var _craft_bob: Tween
+## Top-left of the station, clear of its progress bar and its worker's name.
+const CRAFT_ICON_POS := Vector2(-22, -18)
 
 @onready var _body: Sprite2D = $Body
 @onready var _bar: Node2D = $Bar
@@ -79,13 +83,12 @@ func _ready() -> void:
 	_leave_grace = Config.get_value("stations.leave_grace", 0.5)
 	recipes = Config.get_value("recipes.%s" % config_key, [])
 	_body.texture = texture
-	_queue_icon = Sprite2D.new()
-	_queue_icon.name = "QueueIcon"
-	_queue_icon.position = QUEUE_ICON_POS
-	_queue_icon.scale = Vector2(0.75, 0.75)
-	_queue_icon.z_index = 2
-	add_child(_queue_icon)
-	_show_queue()
+	_craft_icon = Sprite2D.new()
+	_craft_icon.name = "CraftIcon"
+	_craft_icon.position = CRAFT_ICON_POS
+	_craft_icon.z_index = 2
+	_craft_icon.visible = false
+	add_child(_craft_icon)
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_show_idle()
@@ -162,13 +165,11 @@ func queue_recipe(id: String) -> void:
 	queued_recipe = id
 	auto = false
 	print("%s queued: %s" % [name, recipe_by_id(id).get("name", "nothing")])
-	_show_queue()
 
 
 func set_auto(on: bool) -> void:
 	auto = on
 	print("%s Auto %s" % [name, "ON" if on else "OFF"])
-	_show_queue()
 
 
 ## What the worker should start now, or empty to wait: on Auto the most
@@ -204,15 +205,21 @@ static func herb_demand(tree: SceneTree) -> Dictionary:
 	return out
 
 
-func _show_queue() -> void:
-	if _queue_icon == null:
-		return
-	var recipe := manual_recipe()
+## Shows (bobbing) the product of the job in progress, or hides the icon.
+func _show_crafting(recipe: Dictionary) -> void:
+	if _craft_bob:
+		_craft_bob.kill()
+		_craft_bob = null
+	_craft_icon.position = CRAFT_ICON_POS
 	var icon := ""
 	for item: String in recipe.get("outputs", {}):
 		icon = Inventory.type_info(item).get("icon", "")
-	_queue_icon.texture = load(icon) as Texture2D if icon != "" else null
-	_queue_icon.visible = _queue_icon.texture != null
+	_craft_icon.texture = load(icon) as Texture2D if icon != "" else null
+	_craft_icon.visible = _craft_icon.texture != null
+	if _craft_icon.visible:
+		_craft_bob = create_tween().set_loops()
+		_craft_bob.tween_property(_craft_icon, "position:y", CRAFT_ICON_POS.y - 1.0, 0.4).set_trans(Tween.TRANS_SINE)
+		_craft_bob.tween_property(_craft_icon, "position:y", CRAFT_ICON_POS.y, 0.4).set_trans(Tween.TRANS_SINE)
 
 
 ## The recipe the worker starts on Auto, from those whose ingredients are
@@ -289,6 +296,7 @@ func _start(occupant: Node2D) -> void:
 	_body.modulate = BUSY_MODULATE
 	_bar.visible = true
 	_update_bar()
+	_show_crafting(_recipe)
 	print("%s Started: %s%s" % [job_name, _recipe.get("name", "?"),
 		" (by the %s)" % occupant.get("assignment_name") if occupant is Worker else ""])
 	job_started.emit()
@@ -348,6 +356,7 @@ func _release() -> void:
 func _show_idle() -> void:
 	_body.modulate = Color.WHITE
 	_bar.visible = false
+	_show_crafting({})
 
 
 func _update_bar() -> void:

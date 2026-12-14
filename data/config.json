@@ -14,7 +14,7 @@
 		"harvest_time": 3.0,
 		"plant_time": 2.0,
 		"idle_time": 2.0,
-		"deposit_time": 1.0,
+		"deposit_time": 0.2,
 		"herbs_per_trip": 1,
 		"traits": [
 			{

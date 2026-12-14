@@ -240,18 +240,6 @@
 		],
 		"seed_forge": [
 			{
-				"id": "mint_seed",
-				"name": "Mint Seed",
-				"inputs": {
-					"Mint": 1,
-					"Root": 1
-				},
-				"outputs": {
-					"mint_seed": 1
-				},
-				"job_time": 5.0
-			},
-			{
 				"id": "bloom_seed",
 				"name": "Bloom Seed",
 				"inputs": {

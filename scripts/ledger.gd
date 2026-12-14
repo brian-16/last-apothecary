@@ -15,6 +15,9 @@ static var wages := 0
 static var wage_workers := 0
 static var refunds := 0
 static var merchant := 0
+## Customers who left unserved today (gave up waiting, or at a door the
+## player closed): with sale_count, the day's Customer Satisfaction.
+static var walkouts := 0
 
 
 static func reset() -> void:
@@ -27,6 +30,17 @@ static func reset() -> void:
 	wage_workers = 0
 	refunds = 0
 	merchant = 0
+	walkouts = 0
+
+
+static func record_walkout() -> void:
+	walkouts += 1
+
+
+## Share of today's customers who were served (0..1), or -1 if none came.
+static func satisfaction() -> float:
+	var total := sale_count + walkouts
+	return float(sale_count) / total if total > 0 else -1.0
 
 
 static func record_sale(amount: int) -> void:

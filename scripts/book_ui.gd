@@ -10,7 +10,8 @@ extends CanvasLayer
 ## opening frames and turns a page when you switch tabs. The game keeps
 ## running behind it (customers and workers carry on); only the player
 ## stands still while it's open. A tab's key switches to it (or closes the book if
-## it's already showing); Esc closes. At a station, E or Tab opens that
+## it's already showing); Esc, the X button (top right) or a click outside
+## the book closes it. At a station, E or Tab opens that
 ## station's recipes (Station calls open()).
 
 enum Tab { RECIPES, SHOP, SEEDS, WORKERS, SELL }
@@ -38,6 +39,11 @@ const TAB_SIZE := Vector2(52, 15)
 const TAB_GAP := 3.0
 const TAB_LEFT := 104.0
 const TAB_TOP := 3.0
+## The open book on screen, bookmark tabs included: a click outside it
+## closes the book.
+const BOOK_RECT := Rect2(83, 2, 314, 266)
+## The X (close) button, right of the bookmark tabs.
+const CLOSE_RECT := Rect2(382, 3, 15, 15)
 const TAB_KEYS: Array[StringName] = [&"open_book", &"build_menu", &"seed_inventory", &"worker_panel"]
 
 var tab := Tab.RECIPES
@@ -49,6 +55,7 @@ var _atlas: AtlasTexture
 var _left: VBoxContainer
 var _right: VBoxContainer
 var _tab_buttons: Array[Button] = []
+var _close_button: Button
 var _anim: Array = []
 var _anim_left := 0.0
 var _anim_done: Callable
@@ -73,6 +80,7 @@ func _build() -> void:
 	_dim.color = Color(0, 0, 0, 0.3)
 	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	_dim.gui_input.connect(_on_dim_input)
 	add_child(_dim)
 	_atlas = AtlasTexture.new()
 	_atlas.atlas = SHEET
@@ -107,6 +115,12 @@ func _build() -> void:
 		b.pressed.connect(switch_to.bind(i))
 		add_child(b)
 		_tab_buttons.append(b)
+	_close_button = UiKit.button("x", CLOSE_RECT.size)
+	_close_button.name = "CloseButton"
+	_close_button.position = CLOSE_RECT.position
+	_close_button.tooltip_text = "Close (Esc)"
+	_close_button.pressed.connect(close)
+	add_child(_close_button)
 	_left = _page(LEFT_PAGE)
 	_right = _page(RIGHT_PAGE)
 
@@ -214,6 +228,16 @@ func _show_pages(shown: bool) -> void:
 func _show_tabs(shown: bool) -> void:
 	for b in _tab_buttons:
 		b.visible = shown
+	_close_button.visible = shown
+
+
+## A click on the dimmed screen outside the book closes it.
+func _on_dim_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT \
+			and not BOOK_RECT.has_point(click.position):
+		_dim.accept_event()
+		close()
 
 
 func _update_tab_buttons() -> void:
