@@ -11,6 +11,9 @@ extends Node
 ##  - remove_all({"herb": 1}) takes one herb of whichever type is most
 ##    plentiful (recipe inputs);
 ##  - add("potion") adds a potion of a random type (recipe outputs).
+## Each herb type is capped at inventory.herb_cap (herb_cap()): adding past
+## it keeps the count at the cap (Gardeners stop harvesting and planting a
+## herb that's at its cap, and auto-buy stops buying its seed).
 
 signal changed(item: String, count: int)
 
@@ -25,6 +28,7 @@ var potion_types: Array[Dictionary] = []
 var seed_types: Array[Dictionary] = []
 
 var _items: Dictionary = {}  # concrete item id -> count
+var _herb_cap: int
 
 
 func _ready() -> void:
@@ -32,6 +36,7 @@ func _ready() -> void:
 	potion_types = _load_types("potions")
 	seed_types = _load_types("seeds")
 	categories = {HERB: herb_types, POTION: potion_types, SEED: seed_types}
+	_herb_cap = int(Config.get_value("inventory.herb_cap", 50))
 	var starting: Variant = Config.get_value("inventory.starting", {})
 	if starting is Dictionary:
 		for item: String in starting:
@@ -59,7 +64,10 @@ func add(item: String, amount := 1) -> void:
 			if id != "":
 				add(id)
 		return
-	_items[item] = count(item) + amount
+	var total := count(item) + amount
+	if amount > 0 and is_herb(item) and total > _herb_cap:
+		total = maxi(count(item), _herb_cap)
+	_items[item] = total
 	changed.emit(item, _items[item])
 
 
@@ -89,6 +97,16 @@ func is_potion(id: String) -> bool:
 		if type.id == id:
 			return true
 	return false
+
+
+## Most of any one herb type the shop can hold.
+func herb_cap() -> int:
+	return _herb_cap
+
+
+## Room left under the cap for a herb type (0 when full).
+func herb_room(herb: String) -> int:
+	return maxi(_herb_cap - count(herb), 0)
 
 
 func is_herb(id: String) -> bool:

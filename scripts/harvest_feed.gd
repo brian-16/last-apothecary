@@ -2,21 +2,34 @@ extends CanvasLayer
 ## Harvest notifications: while the player is in the Garden, every crop
 ## picked (Crop.harvest calls on_harvested through the "harvest_feed"
 ## group) pops a small "Harvested: Mint" note in the bottom right corner.
-## Up to MAX_SHOWN stack there, the newest at the bottom: each new one
-## pushes the older ones up and fades them a little; the oldest fades out
-## when a fourth arrives, and each fades out on its own after LIFETIME.
+## Up to MAX_SHOWN stack there, GAP apart, the newest at the bottom: each
+## new one pushes the older ones up and dims them a little; the oldest
+## fades out quickly when a fourth arrives, and each fades out smoothly
+## (over FADE_TIME) on its own after LIFETIME. Cream text on a dark
+## wood-brown box, with the herb's icon inset on the left.
 ## Added to the tree by Main.
 
 const MAX_SHOWN := 3
-const LIFETIME := 3.5
-const NOTE_SIZE := Vector2(104, 18)
+const LIFETIME := 3.0
+## Seconds a note takes to fade out once its time is up.
+const FADE_TIME := 2.5
+## Seconds the oldest note takes to fade when a new one pushes it out.
+const PUSHED_FADE_TIME := 0.4
+const NOTE_SIZE := Vector2(124, 20)
 const MARGIN := Vector2(6, 6)
-const GAP := 2.0
+const GAP := 4.0
+const ICON_SIZE := 12.0
+const FONT_SIZE := 12
+const BACK_COLOR := Color(0.16, 0.1, 0.06, 0.92)
+const BORDER_COLOR := Color(0.62, 0.45, 0.24)
+const TEXT_COLOR := Color(0.99, 0.93, 0.8)
 const SLIDE_TIME := 0.15
 ## Opacity by age: newest, next, oldest.
 const ALPHAS := [1.0, 0.8, 0.55]
 
 var _notes: Array[Control] = []
+## Notes fading out (no longer in the stack): they still move up with it.
+var _fading: Array[Control] = []
 
 
 func _ready() -> void:
@@ -35,10 +48,12 @@ func on_harvested(herb: String) -> void:
 	_notes.append(note)
 	var view := get_viewport().get_visible_rect().size
 	note.position = Vector2(view.x, _slot_y(0))  # slides in from the right
+	for old in _fading:  # make room: fading notes move up a slot too
+		old.create_tween().tween_property(old, "position:y", old.position.y - NOTE_SIZE.y - GAP, SLIDE_TIME)
 	if _notes.size() > MAX_SHOWN:
-		_dismiss(_notes[0])
+		_dismiss(_notes[0], PUSHED_FADE_TIME)
 	_layout()
-	get_tree().create_timer(LIFETIME).timeout.connect(_dismiss.bind(note))
+	get_tree().create_timer(LIFETIME).timeout.connect(_dismiss.bind(note, FADE_TIME))
 
 
 ## How many notes are showing (for tests).
@@ -51,18 +66,31 @@ func _make_note(herb: String) -> Control:
 	note.custom_minimum_size = NOTE_SIZE
 	note.size = NOTE_SIZE
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	note.add_theme_stylebox_override("panel", UiKit.panel("panel_window", Vector4(5, 1, 5, 1)))
+	var box := StyleBoxFlat.new()
+	box.bg_color = BACK_COLOR
+	box.border_color = BORDER_COLOR
+	box.set_border_width_all(1)
+	box.set_corner_radius_all(2)
+	# Content inset so the icon sits inside the border.
+	box.content_margin_left = 4
+	box.content_margin_right = 4
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
+	note.add_theme_stylebox_override("panel", box)
+	note.clip_contents = true
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
+	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	note.add_child(row)
 	var icon_path: String = Inventory.type_info(herb).get("icon", "")
 	if icon_path != "":
-		var icon := UiKit.icon(icon_path, 12)
+		var icon := UiKit.icon(icon_path, ICON_SIZE)
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(icon)
-	var text := UiKit.label("Harvested: %s" % Inventory.display_name(herb))
+	var text := UiKit.label("Harvested: %s" % Inventory.display_name(herb), TEXT_COLOR, FONT_SIZE)
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text.clip_text = true
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	return note
 
@@ -87,13 +115,17 @@ func _layout() -> void:
 
 
 # Untyped: a note's own timeout can fire after it was pushed out and freed.
-func _dismiss(freed_or_note) -> void:
+func _dismiss(freed_or_note, fade_time: float) -> void:
 	if not is_instance_valid(freed_or_note) or not freed_or_note in _notes:
 		return
 	var note := freed_or_note as Control
 	_notes.erase(note)
-	var fade := note.create_tween().set_parallel()
-	fade.tween_property(note, "modulate:a", 0.0, 0.25)
-	fade.tween_property(note, "position:y", note.position.y - 6.0, 0.25)
-	fade.chain().tween_callback(note.queue_free)
+	_fading.append(note)
 	_layout()
+	note.create_tween().tween_property(note, "modulate:a", 0.0, fade_time) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).finished.connect(_drop.bind(note))
+
+
+func _drop(note: Control) -> void:
+	_fading.erase(note)
+	note.queue_free()

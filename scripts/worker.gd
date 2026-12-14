@@ -20,6 +20,10 @@ extends CharacterBody2D
 ##        is reserved for it), walk over and plant it;
 ##     4. nothing to do: wander about the beds, dropping the stroll the
 ##        moment a job turns up.
+##    Herbs are capped (Inventory.herb_cap): a ripe crop of a herb that's
+##    at its cap (counting herbs on their way to a basket) is left in the
+##    bed until stock drops, and seeds of a herb whose stock plus beds
+##    growing it reach the cap aren't planted.
 ##    So a garden worker keeps the beds going on its own: plant, wait for
 ##    the crop to ripen, harvest, plant again, for as long as seeds last.
 ##  - Brewer / Fuser: stands at a Cauldron / Seed Forge (the nearest one no
@@ -632,8 +636,9 @@ func _has_job() -> bool:
 ## one as long as there's a seed to plant in it.
 func _find_plot(job: Job) -> Crop:
 	if job == Job.HARVEST:
-		return _free_plot(func(crop: Crop) -> bool: return crop.is_ready())
-	var reserved := _free_plot(func(crop: Crop) -> bool: return crop.is_reserved())
+		return _free_plot(func(crop: Crop) -> bool: return crop.is_ready() and not _herb_full(crop.herb))
+	var reserved := _free_plot(func(crop: Crop) -> bool:
+		return crop.is_reserved() and not _herb_full(crop.reserved_herb()))
 	if reserved or _seed_to_plant() == "":
 		return reserved
 	return _free_plot(func(crop: Crop) -> bool: return crop.can_reserve())
@@ -649,6 +654,28 @@ func _free_plot(wanted: Callable) -> Crop:
 		if holder == null or not is_instance_valid(holder) or holder == self:
 			found.append(crop)
 	return found.pick_random() if not found.is_empty() else null
+
+
+## True if a herb is at its cap (Inventory.herb_cap), counting what
+## gardeners are already bringing in: harvests claimed or under way and
+## herbs on their way to a basket.
+func _herb_full(herb: String) -> bool:
+	return herb != "" and Inventory.count(herb) + _herbs_incoming(herb) >= Inventory.herb_cap()
+
+
+## Herbs of a type gardeners are harvesting or carrying to a basket.
+func _herbs_incoming(herb: String) -> int:
+	var n := 0
+	for node in get_tree().get_nodes_in_group("workers"):
+		var w := node as Worker
+		if w == self or w.is_queued_for_deletion():
+			continue
+		if w.state in [State.WALK_TO_BASKET, State.WAIT_BASKET] and w._carrying == herb:
+			n += w._herbs_per_trip
+		elif w._job == Job.HARVEST and is_instance_valid(w._plot) and w._plot.herb == herb \
+				and w.state in [State.WALK_TO_PLOT, State.HARVEST]:
+			n += w._herbs_per_trip
+	return n
 
 
 ## A demanded herb stops jumping the line once this many per unit the
@@ -674,6 +701,8 @@ func _seed_to_plant() -> String:
 			continue
 		var herb: String = type.get("herb", "")
 		var growing := int(planted.get(herb, 0))
+		if Inventory.count(herb) + _herbs_incoming(herb) + growing >= Inventory.herb_cap():
+			continue  # enough of it in stock and in the beds already
 		var supply := growing + Inventory.count(herb)
 		var need := int(demand.get(herb, 0))
 		var wanted := need > 0 and supply < DEMAND_CAP * need

@@ -40,7 +40,7 @@ tabs: Recipes, Shop, Seeds and Workers.
 | < > (a station's book) | Post the previous / next worker at this station (it becomes its Brewer / Fuser) |
 | Left click (Shop) | Start placing a station / plot / harvest basket; or select a seed |
 | - / + and Buy (Shop seeds) | Choose how many of the selected seed to buy (1-20), then buy them all |
-| Auto-buy box (Shop seeds) | Whenever that seed runs out, buy that many again (gold permitting); auto-bought seeds show a * |
+| Auto-buy box (Shop seeds) | Below 10 of that seed, buy back up to 20 - only while its herb is under the 50 cap and 50g stay spare; auto-bought seeds show a * |
 | Left click on a job (Workers) | Reassign that worker: it finishes its current task, then heads to the new job |
 | Fire (Workers) | Let that worker go |
 | Left click (Sell tab) | Sell one herb (5g) or potion (60% of its price) to the merchant, or All of that kind |

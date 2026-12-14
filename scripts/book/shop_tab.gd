@@ -5,9 +5,9 @@ extends BookTab
 ## the book and starts Placement for it: you place as many as you like and
 ## pay when you confirm. Clicking a seed selects it; under the list, - / +
 ## set how many to buy (1..seed_shop.max_buy), Buy pays for them all, and
-## the Auto-buy box keeps that seed restocked: whenever it runs out,
-## SeedAutoBuy buys back that many (gold permitting). Seeds on auto-buy
-## are marked with a star.
+## the Auto-buy box keeps that seed topped up (SeedAutoBuy: below 10 it
+## buys back up to 20, while its herb is under the cap and 50g stay
+## spare). Seeds on auto-buy are marked with a star.
 
 ## Placement kind, label, icon.
 const STATIONS := [
@@ -67,7 +67,7 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 	right.add_child(spacer())
 	right.add_child(_quantity_row())
 	_auto = CheckBox.new()
-	_auto.text = "Auto-buy when out"
+	_auto.text = "Auto-buy"
 	_auto.focus_mode = Control.FOCUS_NONE
 	_auto.add_theme_font_size_override("font_size", 10)
 	_auto.add_theme_constant_override("h_separation", 3)
@@ -130,7 +130,9 @@ func refresh() -> void:
 	_buy_button.text = "Buy %dg" % cost
 	_buy_button.disabled = gold < cost
 	_auto.set_pressed_no_signal(SeedAutoBuy.is_on(selected.id))
-	_auto.text = "Auto-buy x%d when out" % _amount
+	_auto.text = "Auto-buy below %d (to %d)" % [SeedAutoBuy.threshold(), SeedAutoBuy.restock_to()]
+	_auto.tooltip_text = "Tops this seed up to %d when you have fewer than %d,\nwhile its herb is under %d and you keep %dg spare" % [
+		SeedAutoBuy.restock_to(), SeedAutoBuy.threshold(), Inventory.herb_cap(), SeedAutoBuy.gold_reserve()]
 
 
 func _tint(r: ColorRect, affordable: bool) -> void:
@@ -160,17 +162,12 @@ func _buy_station(index: int) -> void:
 func _select_seed(index: int) -> void:
 	_selected = index
 	var type: Dictionary = Inventory.seed_types[index]
-	if SeedAutoBuy.is_on(type.id):
-		_amount = int(SeedAutoBuy.targets[type.id])
 	refresh()
 
 
 func _change_amount(step: int) -> void:
 	var most := int(Config.get_value("seed_shop.max_buy", 20))
 	_amount = clampi(_amount + step, 1, most)
-	var type: Dictionary = Inventory.seed_types[_selected]
-	if SeedAutoBuy.is_on(type.id):
-		SeedAutoBuy.set_auto(type.id, _amount)
 	refresh()
 
 
@@ -186,11 +183,10 @@ func _buy_selected() -> void:
 
 func _on_auto_toggled(on: bool) -> void:
 	var type: Dictionary = Inventory.seed_types[_selected]
-	SeedAutoBuy.set_auto(type.id, _amount if on else 0)
+	SeedAutoBuy.set_auto(type.id, on)
 	if on:
-		_say("Auto-buy on: %s x%d" % [type.name, _amount])
-		if Inventory.count(type.id) == 0:
-			Inventory.changed.emit(type.id, 0)  # out already: restock now
+		_say("Auto-buy on: %s (below %d, to %d)" % [type.name, SeedAutoBuy.threshold(), SeedAutoBuy.restock_to()])
+		SeedAutoBuy.restock(type.id)  # low already: top up now
 	else:
 		_say("Auto-buy off for %s" % type.name)
 	refresh()

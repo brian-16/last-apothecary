@@ -33,7 +33,7 @@ const EXTRAS: Array[Array] = [
 	["Auto, < > (a station's book)", "Auto: most valuable in stock. < >: post a worker there"],
 	["Left click (Shop)", "Start placing a station / plot / basket"],
 	["- / + (Shop seeds)", "Change how many seeds to buy, then click Buy"],
-	["Auto (Shop seeds)", "Auto-buy: restock that seed (up to its limit) whenever you run out"],
+	["Auto (Shop seeds)", "Auto-buy: below 10 seeds, top up to 20 (herb under cap, 50g kept)"],
 	["Left click (Workers)", "Give that worker the clicked job, or Fire them"],
 	["Left click (Sell)", "Sell one herb or potion to the merchant, or All of that kind"],
 	["Left click (placing)", "Drop a ghost there (click a ghost to remove it)"],
