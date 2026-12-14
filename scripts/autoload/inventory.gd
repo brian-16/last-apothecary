@@ -91,6 +91,13 @@ func is_potion(id: String) -> bool:
 	return false
 
 
+func is_herb(id: String) -> bool:
+	for type: Dictionary in herb_types:
+		if type.id == id:
+			return true
+	return false
+
+
 ## A random type id of a category, or "" if it has none.
 func random_type(category: String) -> String:
 	var types: Array = categories.get(category, [])

@@ -30,7 +30,8 @@ extends Node2D
 ## (Worker.on_furniture_moved).
 ##
 ## Selling: a quick click (no drag) on a piece pops a "Sell +Ng" button
-## over it: SELL_REFUND of its build price comes back. Its potions move to
+## over it (a Cauldron or Seed Forge opens its book instead, which has
+## the Sell button with its queue): SELL_REFUND of its build price comes back. Its potions move to
 ## other tables, its job is cancelled, and its workers find something else.
 
 const VALID_COLOR := Color(0.35, 1.0, 0.4, 0.55)
@@ -663,7 +664,10 @@ func _drag_input(event: InputEvent) -> bool:
 			_press_node = null
 			if clicked_node and _drag_node == null:
 				get_viewport().set_input_as_handled()
-				show_sell_button(clicked_node)
+				if clicked_node is Station:
+					_open_station_book(clicked_node as Station)
+				else:
+					show_sell_button(clicked_node)
 				return true
 			if _drag_node:
 				get_viewport().set_input_as_handled()
@@ -810,6 +814,15 @@ func show_sell_button(node: Node2D) -> void:
 	_sell_popup.add_child(button)
 	_sell_popup.scale = Vector2(0.4, 0.4)
 	_sell_popup.create_tween().tween_property(_sell_popup, "scale", Vector2.ONE, 0.1)
+
+
+## A click on a Cauldron / Seed Forge opens its book (queue, Auto,
+## worker, Sell).
+func _open_station_book(station: Station) -> void:
+	var book := get_tree().get_first_node_in_group("book_ui") as BookUI
+	var player := get_tree().get_first_node_in_group("player") as Player
+	if book and player and not book.is_open():
+		book.open(station, player)
 
 
 func hide_sell_button() -> void:

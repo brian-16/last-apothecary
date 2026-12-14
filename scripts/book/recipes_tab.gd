@@ -3,10 +3,14 @@ extends BookTab
 ## Recipes: the left page lists a book's recipes (product icon and name,
 ## green when the ingredients are in stock, red when not); the right page
 ## shows the selected one in full: what it needs (have / need), what it
-## makes and its price. Opened at a station (E or Tab there) it's that
-## station's book and E or a click brews the selected recipe; opened
-## anywhere else it's for reading, with a toggle between the Cauldron and
-## Seed Forge books. W/S or hovering selects.
+## makes and its price. Opened at a station (clicking it, or E or Tab
+## standing there) it's that station's book: clicking a recipe queues it
+## for the station's worker (Auto off: the worker makes only that), and
+## the foot of the left page has the Auto toggle, which worker is posted
+## there (< >) and a Sell button. E brews the selected recipe yourself
+## when you're standing at the station. Opened anywhere else it's for
+## reading, with a toggle between the Cauldron and Seed Forge books. W/S
+## or hovering selects.
 
 const BOOKS := [["cauldron", "Cauldron"], ["seed_forge", "Seed Forge"]]
 
@@ -17,6 +21,9 @@ var _selected := 0
 var _rows: Array[ColorRect] = []
 var _detail: VBoxContainer
 var _toggle: Array[Button] = []
+var _making: Label
+var _worker_name: Label
+var _auto_button: Button
 
 
 func title() -> String:
@@ -49,9 +56,14 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 		var box := r.get_child(0) as HBoxContainer
 		box.add_child(UiKit.icon(_product_icon(recipe)))
 		box.add_child(fill_label(recipe.get("name", "?")))
+		var mark := UiKit.label("<", UiKit.GOOD)
+		mark.visible = false
+		box.add_child(mark)
 		_rows.append(r)
 	left.add_child(spacer())
-	if station == null:
+	if station:
+		_build_station_controls(left)
+	else:
 		var toggles := HBoxContainer.new()
 		toggles.add_theme_constant_override("separation", 2)
 		toggles.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -74,6 +86,9 @@ func refresh() -> void:
 		var label := _rows[i].get_child(0).get_child(1) as Label
 		label.add_theme_color_override("font_color",
 			UiKit.GOOD if Inventory.has_all(recipe.get("inputs", {})) else UiKit.BAD)
+		var mark := _rows[i].get_child(0).get_child(2) as Label
+		mark.visible = station != null and not station.auto and station.queued_recipe == recipe.get("id", "")
+	_refresh_station_controls()
 	_build_detail()
 
 
@@ -101,9 +116,100 @@ func _select(index: int) -> void:
 func _on_row_click(index: int) -> void:
 	_selected = index
 	if station:
-		_brew()
+		_queue()
 	else:
 		refresh()
+
+
+## Queues the selected recipe at the station (Auto off).
+func _queue() -> void:
+	var recipes := _recipes()
+	if station == null or _selected >= recipes.size():
+		return
+	station.queue_recipe(recipes[_selected].get("id", ""))
+	refresh()
+
+
+# --- Station controls (foot of the left page) ----------------------------------
+
+func _build_station_controls(left: VBoxContainer) -> void:
+	_making = UiKit.label("")
+	_making.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_making.clip_text = true
+	_making.custom_minimum_size = Vector2(BookUI.PAGE_SIZE.x - 4, 0)
+	left.add_child(_making)
+	var who := HBoxContainer.new()
+	who.add_theme_constant_override("separation", 2)
+	var prev := UiKit.button("<", Vector2(14, 15))
+	prev.pressed.connect(_cycle_worker.bind(-1))
+	who.add_child(prev)
+	_worker_name = fill_label("")
+	_worker_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	who.add_child(_worker_name)
+	var next := UiKit.button(">", Vector2(14, 15))
+	next.pressed.connect(_cycle_worker.bind(1))
+	who.add_child(next)
+	left.add_child(who)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 4)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_auto_button = UiKit.button("", Vector2(54, 15))
+	_auto_button.pressed.connect(_toggle_auto)
+	buttons.add_child(_auto_button)
+	var placement := book.get_tree().get_first_node_in_group("placement") as Placement
+	if placement:
+		var sell := UiKit.button("Sell +%dg" % placement.refund_for(station), Vector2(54, 15))
+		sell.pressed.connect(_sell_station)
+		buttons.add_child(sell)
+	left.add_child(buttons)
+
+
+func _refresh_station_controls() -> void:
+	if station == null or _making == null or not is_instance_valid(_making):
+		return
+	if station.auto:
+		_making.text = "Making: best value"
+	else:
+		_making.text = "Making: %s" % station.recipe_by_id(station.queued_recipe).get("name", "nothing")
+	_auto_button.text = "Auto: %s" % ("ON" if station.auto else "OFF")
+	var w := station.assigned_worker
+	_worker_name.text = _worker_label(w) if is_instance_valid(w) else "No worker"
+	_worker_name.tooltip_text = _worker_name.text
+
+
+static func _worker_label(w: Worker) -> String:
+	return ("%s %s" % [w.trait_name, CharacterLooks.display_name(w.look)]).strip_edges()
+
+
+func _toggle_auto() -> void:
+	if station:
+		station.set_auto(not station.auto)
+		refresh()
+
+
+## Posts the next / previous worker at this station (it becomes its
+## Brewer or Fuser).
+func _cycle_worker(step: int) -> void:
+	if station == null:
+		return
+	var workers: Array[Worker] = []
+	for node in book.get_tree().get_nodes_in_group("workers"):
+		if not node.is_queued_for_deletion():
+			workers.append(node as Worker)
+	if workers.is_empty():
+		return
+	var at := workers.find(station.assigned_worker)
+	var pick := workers[wrapi(at + step if at >= 0 else (0 if step > 0 else -1), 0, workers.size())]
+	pick.post_to(station)
+	refresh()
+
+
+func _sell_station() -> void:
+	var placement := book.get_tree().get_first_node_in_group("placement") as Placement
+	var target := station
+	book.close()
+	if placement and is_instance_valid(target):
+		placement.sell(target)
 
 
 func _switch_book(index: int) -> void:
@@ -116,7 +222,11 @@ func _brew() -> void:
 	var recipes := _recipes()
 	if station == null or _selected >= recipes.size():
 		return
-	if station.start_recipe(recipes[_selected], station.book_occupant(book.player())):
+	var occupant := station.book_occupant(book.player())
+	if occupant is Player and not station.has_player():
+		print("Stand at the %s to brew it yourself" % station.name)
+		return
+	if station.start_recipe(recipes[_selected], occupant):
 		book.close()
 
 
@@ -161,8 +271,13 @@ func _build_detail() -> void:
 	_detail.add_child(UiKit.label("Takes %ds" % roundi(float(recipe.get("job_time", 5.0))), UiKit.INK_LIGHT))
 	_detail.add_child(spacer())
 	if station:
+		var queued: bool = not station.auto and station.queued_recipe == recipe.get("id", "")
 		var ready := Inventory.has_all(inputs)
-		_detail.add_child(hint("E / click: brew" if ready else "Missing ingredients"))
+		_detail.add_child(hint("Queued here" if queued else "Click: queue it"))
+		if station.has_player():
+			_detail.add_child(hint("E: brew it yourself" if ready else "Missing ingredients"))
+		elif not ready:
+			_detail.add_child(hint("Missing ingredients"))
 	else:
 		_detail.add_child(hint("Brew at a %s (E)" % BOOKS[_book_index][1]))
 

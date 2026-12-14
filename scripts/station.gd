@@ -9,9 +9,15 @@ extends Area2D
 ## A job is run by an occupant: the player, or the Worker assigned to the
 ## station (a Brewer at the Cauldron, a Fuser at the Seed Forge). With an
 ## assigned worker standing at the station, recipes started from the book
-## go to the worker, so the player can walk away while it runs; the worker
-## also starts recipes on its own whenever the station is idle, choosing
-## what the shop needs most (pick_auto_recipe).
+## go to the worker, so the player can walk away while it runs.
+##
+## What the worker makes is the player's call (next_recipe): the station
+## has a queued recipe (picked in its book: click the station, or E / Tab
+## standing at it) and an Auto toggle. With Auto off its worker makes only
+## the queued recipe, waiting while its ingredients are out of stock; with
+## Auto on it makes the most valuable thing it has the ingredients for
+## (pick_auto_recipe). Gardeners plant for the queued recipes
+## (herb_demand). A new station starts on Auto.
 ##
 ## Cancellation Rule (design doc §2): the job needs its occupant for the full
 ## duration. If the occupant is off the station for longer than
@@ -37,6 +43,11 @@ const FILL_COLOR := Color(0.3, 0.9, 0.35)
 const AWAY_COLOR := Color(0.95, 0.2, 0.2)
 
 var recipes: Array = []
+## Recipe id picked in the station's book ("" = none).
+var queued_recipe := ""
+## On: the worker picks the most valuable recipe in stock. Off: only the
+## queued recipe.
+var auto := true
 ## The Worker posted here (set by the worker when it arrives), or null.
 var assigned_worker: Worker
 
@@ -54,6 +65,10 @@ var _moved_grace := 0.0
 ## Seconds a moved station waits for its worker to arrive.
 const MOVED_GRACE := 8.0
 
+## Shows the queued recipe's product over the station (hidden on Auto).
+var _queue_icon: Sprite2D
+const QUEUE_ICON_POS := Vector2(13, -13)
+
 @onready var _body: Sprite2D = $Body
 @onready var _bar: Node2D = $Bar
 @onready var _bar_fill: ColorRect = $Bar/Fill
@@ -64,6 +79,13 @@ func _ready() -> void:
 	_leave_grace = Config.get_value("stations.leave_grace", 0.5)
 	recipes = Config.get_value("recipes.%s" % config_key, [])
 	_body.texture = texture
+	_queue_icon = Sprite2D.new()
+	_queue_icon.name = "QueueIcon"
+	_queue_icon.position = QUEUE_ICON_POS
+	_queue_icon.scale = Vector2(0.75, 0.75)
+	_queue_icon.z_index = 2
+	add_child(_queue_icon)
+	_show_queue()
 	body_entered.connect(_on_body_entered)
 	body_exited.connect(_on_body_exited)
 	_show_idle()
@@ -126,17 +148,81 @@ func start_recipe(recipe: Dictionary, occupant: Node2D) -> bool:
 	return true
 
 
-## The recipe a worker should start on its own, from those whose
-## ingredients are in stock (empty if none), by what the shop needs:
-##  - Potions (Cauldron): first a potion the display tables are out of or
-##    low on (fewer than LOW_STOCK, counting ones waiting for a table) that
-##    a table has room for, the dearest first, the scarcest on a tie. Next
-##    the dearest potion a table has room for. A potion no table can take
-##    only as a last resort (its worker would hold it until a slot frees).
+## The recipe by id from this station's book (empty if unknown).
+func recipe_by_id(id: String) -> Dictionary:
+	for recipe: Dictionary in recipes:
+		if recipe.get("id", "") == id:
+			return recipe
+	return {}
+
+
+## Queues a recipe for this station's worker and turns Auto off, so the
+## worker makes only that ("" clears the queue).
+func queue_recipe(id: String) -> void:
+	queued_recipe = id
+	auto = false
+	print("%s queued: %s" % [name, recipe_by_id(id).get("name", "nothing")])
+	_show_queue()
+
+
+func set_auto(on: bool) -> void:
+	auto = on
+	print("%s Auto %s" % [name, "ON" if on else "OFF"])
+	_show_queue()
+
+
+## What the worker should start now, or empty to wait: on Auto the most
+## valuable recipe in stock, else the queued recipe if its ingredients are
+## in stock.
+func next_recipe() -> Dictionary:
+	if auto:
+		return pick_auto_recipe()
+	var recipe := recipe_by_id(queued_recipe)
+	if recipe.is_empty() or not Inventory.has_all(recipe.get("inputs", {})):
+		return {}
+	return recipe
+
+
+## The queued recipe when it's what the worker is told to make (Auto off),
+## else empty.
+func manual_recipe() -> Dictionary:
+	return {} if auto else recipe_by_id(queued_recipe)
+
+
+## Herb id -> how many of it one round of every station's queued recipe
+## (Auto off) needs: what the Gardeners should grow.
+static func herb_demand(tree: SceneTree) -> Dictionary:
+	var out := {}
+	for node in tree.get_nodes_in_group("stations"):
+		var station := node as Station
+		if station.is_queued_for_deletion():
+			continue
+		var inputs: Dictionary = station.manual_recipe().get("inputs", {})
+		for item: String in inputs:
+			if Inventory.is_herb(item):
+				out[item] = int(out.get(item, 0)) + int(inputs[item])
+	return out
+
+
+func _show_queue() -> void:
+	if _queue_icon == null:
+		return
+	var recipe := manual_recipe()
+	var icon := ""
+	for item: String in recipe.get("outputs", {}):
+		icon = Inventory.type_info(item).get("icon", "")
+	_queue_icon.texture = load(icon) as Texture2D if icon != "" else null
+	_queue_icon.visible = _queue_icon.texture != null
+
+
+## The recipe the worker starts on Auto, from those whose ingredients are
+## in stock (empty if none):
+##  - Potions (Cauldron): the most valuable potion a display table has room
+##    for (the scarcer on a tie). A potion no table can take only as a last
+##    resort (its worker would hold it until a slot frees).
 ##  - Seeds (Seed Forge): the seed you have fewest of (one you're out of
 ##    first), the dearest on a tie.
-## So Basic Sludge and Mint Seeds, the cheapest, are only made when they
-## are what's missing or nothing better can be made.
+## So Basic Sludge, the cheapest, is only made when nothing better can be.
 func pick_auto_recipe() -> Dictionary:
 	var best: Dictionary = {}
 	var best_score := -INF
@@ -150,12 +236,7 @@ func pick_auto_recipe() -> Dictionary:
 	return best
 
 
-## Potions on display (or queued for a table) below this count are "low".
-const LOW_STOCK := 3
-
-
-## How much the shop wants a recipe's product right now (higher = sooner).
-## Tiers are 1000 apart; within a tier, dearer and scarcer score higher.
+## How much Auto wants a recipe's product right now (higher = sooner).
 func _demand_score(recipe: Dictionary) -> float:
 	var outputs: Dictionary = recipe.get("outputs", {})
 	if outputs.is_empty():
@@ -173,8 +254,6 @@ func _demand_score(recipe: Dictionary) -> float:
 		room = room or shelf.can_accept(id)
 	if not room:
 		return price  # last resort
-	if stock < LOW_STOCK:
-		return 2000.0 + price * 10.0 - stock
 	return 1000.0 + price - stock * 0.01
 
 

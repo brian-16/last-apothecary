@@ -11,7 +11,8 @@ The same list is printed to the Godot console when the game starts
 | H | Hire the customer waiting in line next to you (50 gold) |
 | Left click on a waiting customer | Pops a Hire button over their head (from anywhere); click it to hire them |
 | Left click on a worker | Opens its menu: change its job (Garden / Brewer / Fuser / Server) or Fire it |
-| Left click on furniture | Pops a Sell button over it: sell it back for 33% of its price |
+| Left click on a Cauldron / Seed Forge | Opens its book: queue a recipe, Auto on/off, post a worker there (< >), Sell |
+| Left click on other furniture | Pops a Sell button over it: sell it back for 33% of its price |
 | Left drag on furniture | Pick up a Cauldron, Seed Forge, Display Shelf, Counter or Harvest Basket and drop it somewhere else (right click / Esc puts it back) |
 | Esc | Pause menu: Settings (master volume, fullscreen) and Controls; pauses the game |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
@@ -32,7 +33,10 @@ tabs: Recipes, Shop, Seeds and Workers.
 | Left click on a bookmark | Turn to that tab |
 | Esc | Close the book |
 | W / S, Up / Down (Recipes) | Select a recipe |
-| E / Space, or left click (Recipes, at a station) | Brew/fuse the selected (clicked) recipe |
+| Left click (Recipes, a station's book) | Queue that recipe: the station's worker makes only it (Auto off) |
+| E / Space (Recipes, standing at the station) | Brew/fuse the selected recipe yourself |
+| Auto button (a station's book) | On: the worker makes the most valuable recipe in stock. Off: only the queued one |
+| < > (a station's book) | Post the previous / next worker at this station (it becomes its Brewer / Fuser) |
 | Left click (Shop) | Start placing a station / plot / harvest basket; or select a seed |
 | - / + and Buy (Shop seeds) | Choose how many of the selected seed to buy (1-20), then buy them all |
 | Auto-buy box (Shop seeds) | Whenever that seed runs out, buy that many again (gold permitting); auto-bought seeds show a * |

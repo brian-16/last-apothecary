@@ -14,9 +14,10 @@ extends CharacterBody2D
 ##        the garden (they're bought from the Shop) it holds the herbs and
 ##        waits until one is placed;
 ##     2. a plot the player reserved with a seed (Crop.reserve): plant it;
-##     3. an empty plot, if there are seeds in the Inventory: grab one (the
-##        type you have most of; it is taken from the Inventory and the
-##        plot is reserved for it), walk over and plant it;
+##     3. an empty plot, if there are seeds in the Inventory: grab one
+##        (_seed_to_plant: a herb the stations' queued recipes need first,
+##        else a balanced mix; it is taken from the Inventory and the plot
+##        is reserved for it), walk over and plant it;
 ##     4. nothing to do: wander about the beds, dropping the stroll the
 ##        moment a job turns up.
 ##    So a garden worker keeps the beds going on its own: plant, wait for
@@ -24,8 +25,10 @@ extends CharacterBody2D
 ##  - Brewer / Fuser: stands at a Cauldron / Seed Forge (the nearest one no
 ##    other worker has taken). Recipes the player starts from the book are
 ##    run by the worker (the player can walk away), and whenever the station
-##    is idle the worker starts the recipe whose product is scarcest,
-##    pulling the ingredients from the Inventory. Fused seeds go to the
+##    is idle the worker starts what the station is set to make
+##    (Station.next_recipe: the queued recipe, or on Auto the most valuable
+##    one in stock), pulling the ingredients from the Inventory. The player
+##    can post a worker at a particular station from its book (post_to). Fused seeds go to the
 ##    Inventory. A Brewer instead carries the potions it brews, shown in an
 ##    ItemBubble over its head, to the nearest Display Shelf, puts them on
 ##    it, and walks back to its Cauldron.
@@ -125,6 +128,9 @@ var _basket: HarvestBasket  # basket being walked to with the harvest
 var _basket_target := Vector2.ZERO  # its drop point when the walk began
 var _potions: Array[String] = []  # potion ids in hand (for a shelf or a customer)
 var _station: Station
+## Station the player posted this worker at (post_to), or null: it goes
+## there instead of the nearest free one.
+var preferred_station: Station
 var _shelf: PotionDisplay  # shelf being walked to (to take from or stock)
 var _customer: Customer
 var _facing := "down"
@@ -181,6 +187,35 @@ func set_assignment(value: Assignment) -> void:
 		print("  (finishing %s first)" % task)
 		return
 	_resume()
+
+
+## The player posted this worker at a station (from its book): it becomes
+## a Brewer / Fuser for that station, and whoever worked there moves on.
+func post_to(station: Station) -> void:
+	var job := STATION_KEYS.find(station.config_key)
+	if job < 0:
+		return
+	for other: Worker in get_tree().get_nodes_in_group("workers"):
+		if other != self and other.preferred_station == station:
+			other.preferred_station = null
+	preferred_station = station
+	var old := station.assigned_worker
+	if old != self:
+		station.assigned_worker = self
+		if is_instance_valid(old):
+			old.refresh_station()
+	print("%s is posted at %s" % [_who(), station.name])
+	if assignment != job:
+		set_assignment(job as Assignment)
+	else:
+		refresh_station()
+
+
+## Goes to the station it should work at now (after a posting changed),
+## unless it's busy with a job, which it finishes first.
+func refresh_station() -> void:
+	if _current_task() == "" and (assignment == Assignment.BREWER or assignment == Assignment.FUSER):
+		_resume()
 
 
 ## Potions or other products from a finished station job: a worker carries
@@ -326,7 +361,8 @@ func _resume() -> void:
 			if _station == null:  # none built: help out front meanwhile
 				_go_on_call()
 				return
-			_station.assigned_worker = self
+			if not _held_by_other(_station):
+				_station.assigned_worker = self
 			_walk(_route(_station.global_position + STATION_STAND_OFFSET), State.AT_STATION)
 		Assignment.SERVER:
 			_go_on_call()
@@ -593,14 +629,54 @@ func _free_plot(wanted: Callable) -> Crop:
 	return found.pick_random() if not found.is_empty() else null
 
 
-## The seed type in stock that there's most of, or "" if none.
+## A demanded herb stops jumping the line once this many per unit the
+## queued recipes need are growing or in stock.
+const DEMAND_CAP := 12
+
+
+## The seed to plant next (one in stock), or "" if none:
+##  1. a seed for a herb the stations' queued recipes need (Station.
+##     herb_demand), the one with the least growing + in stock per unit
+##     needed (so Healing Draught's Mint and Bloom go in turn);
+##  2. otherwise a balanced mix: the herb with the fewest beds growing it
+##     (then the fewest in stock), so no single seed takes every bed.
 func _seed_to_plant() -> String:
+	var demand := Station.herb_demand(get_tree())
+	var planted := _planted_counts()
 	var best := ""
+	var best_wanted := false
+	var best_score := INF
 	for type in Inventory.seed_types:
-		var n := Inventory.count(type.id)
-		if n > 0 and (best == "" or n > Inventory.count(best)):
-			best = type.id
+		var seed_id: String = type.id
+		if Inventory.count(seed_id) <= 0:
+			continue
+		var herb: String = type.get("herb", "")
+		var growing := int(planted.get(herb, 0))
+		var supply := growing + Inventory.count(herb)
+		var need := int(demand.get(herb, 0))
+		var wanted := need > 0 and supply < DEMAND_CAP * need
+		var score := (float(supply) / need) if wanted else growing + Inventory.count(herb) * 0.01
+		score += randf() * 0.001  # random on a tie
+		if best == "" or (wanted and not best_wanted) or (wanted == best_wanted and score < best_score):
+			best = seed_id
+			best_wanted = wanted
+			best_score = score
 	return best
+
+
+## Herb id -> beds growing it or reserved for it.
+func _planted_counts() -> Dictionary:
+	var out := {}
+	if plots == null:
+		return out
+	for child in plots.get_children():
+		var crop := child as Crop
+		if crop == null:
+			continue
+		var herb := crop.reserved_herb() if crop.is_empty() else crop.herb
+		if herb != "":
+			out[herb] = int(out.get(herb, 0)) + 1
+	return out
 
 
 ## Somewhere among the farm beds (the plots' bounding box, plus a margin).
@@ -621,15 +697,22 @@ func _release_plot() -> void:
 
 # --- Brewer / Fuser -------------------------------------------------------------------
 
-## The nearest station of this kind no other worker is posted at (else the
-## nearest of any), or null if the store has none.
+## The station the player posted it at, else the nearest station of this
+## kind no other worker works at (else the nearest of any not posted to
+## someone else), or null if the store has none.
 func _pick_station(key: String) -> Station:
+	if is_instance_valid(preferred_station) and not preferred_station.is_queued_for_deletion():
+		if preferred_station.config_key == key:
+			return preferred_station
+	else:
+		preferred_station = null
 	var best: Station = null
 	var best_free := false
 	for station in Station.all(get_tree(), key):
 		var holder := station.assigned_worker
-		var free := holder == null or not is_instance_valid(holder) or holder == self \
-				or holder.assignment != assignment
+		if holder != self and is_instance_valid(holder) and holder.preferred_station == station:
+			continue  # posted to someone else
+		var free := not _held_by_other(station)
 		var closer := best == null or global_position.distance_to(station.global_position) \
 				< global_position.distance_to(best.global_position)
 		if (free and not best_free) or (free == best_free and closer):
@@ -638,9 +721,21 @@ func _pick_station(key: String) -> Station:
 	return best
 
 
+## Another worker of the same job is working this station.
+func _held_by_other(station: Station) -> bool:
+	var holder := station.assigned_worker
+	return holder != null and is_instance_valid(holder) and holder != self \
+			and holder.assignment == assignment
+
+
 func _work_station(delta: float) -> void:
 	var wanted := STATION_KEYS[assignment]
-	if wanted == "" or _station == null or _station.config_key != wanted:
+	var posted_elsewhere := is_instance_valid(preferred_station) and preferred_station != _station \
+			and preferred_station.config_key == wanted
+	var displaced := _station != null and _station.assigned_worker != self \
+			and is_instance_valid(_station.assigned_worker) \
+			and _station.assigned_worker.preferred_station == _station
+	if wanted == "" or _station == null or _station.config_key != wanted or posted_elsewhere or displaced:
 		if occupied_station == null:  # reassigned: leave once the job is done
 			_leave_station()
 			_resume()
@@ -651,7 +746,7 @@ func _work_station(delta: float) -> void:
 	if _wait_left > 0.0:
 		return
 	_wait_left = _station_retry_time
-	var recipe := _station.pick_auto_recipe()
+	var recipe := _station.next_recipe()
 	if not recipe.is_empty():
 		_station.start_recipe(recipe, self)
 
@@ -764,7 +859,16 @@ func status() -> String:
 		State.CHANGING_ROOM:
 			return "Going through the door"
 		State.AT_STATION:
-			return "%sing" % occupied_station.job_name.trim_suffix("e") if occupied_station else "At its station"
+			if occupied_station:
+				return "%sing" % occupied_station.job_name.trim_suffix("e")
+			if _station and not _station.auto:
+				var recipe := _station.manual_recipe()
+				if recipe.is_empty():
+					return "Nothing queued"
+				var missing := Inventory.first_missing(recipe.get("inputs", {}))
+				if missing != "":
+					return "Needs %s" % Inventory.display_name(missing)
+			return "At its station"
 		State.ON_CALL:
 			return "Waiting for customers"
 		State.TAKE_POTION:
