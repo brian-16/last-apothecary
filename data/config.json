@@ -9,6 +9,7 @@
 		"stage_time": 30.0
 	},
 	"worker": {
+		"daily_wage": 10,
 		"move_speed": 60.0,
 		"harvest_time": 3.0,
 		"plant_time": 2.0,
@@ -114,6 +115,11 @@
 		"seed_forge": 100,
 		"display_shelf": 50,
 		"customer_counter": 50,
-		"garden_plot": 20
+		"garden_plot": 20,
+		"harvest_basket": 15
+	},
+	"seed_shop": {
+		"max_buy": 20,
+		"auto_buy_limit": 5
 	}
 }

@@ -9,6 +9,9 @@ The same list is printed to the Godot console when the game starts
 | E / Space | Interact: open a station's book, brew/fuse from it, sell to a customer at a counter, pick a seed for an empty garden plot |
 | Tab | Open / close the Book at Recipes (at a station: that station's recipe book) |
 | H | Hire the customer waiting in line next to you (50 gold) |
+| Left click on a waiting customer | Pops a Hire button over their head (from anywhere); click it to hire them |
+| Left drag on furniture | Pick up a Cauldron, Seed Forge, Display Shelf, Counter or Harvest Basket and drop it somewhere else (right click / Esc puts it back) |
+| Esc | Pause menu: Settings (master volume, fullscreen) and Controls; pauses the game |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
 | B | Open the Book at the Shop (stations, plots, seeds) |
 | I | Open the Book at Seeds (the seeds and herbs you own) |
@@ -17,8 +20,9 @@ The same list is printed to the Godot console when the game starts
 | N | Skip to the next phase of the day |
 | G | Debug: add 1000 gold (prints the new total to the console) |
 
-The Book (Tab / B / I / P) pauses the game while it's open. It has four
-bookmark tabs: Recipes, Shop, Seeds and Workers.
+The Book (Tab / B / I / P) doesn't pause the game: customers and workers
+carry on behind it, only the player stands still. It has four bookmark
+tabs: Recipes, Shop, Seeds and Workers.
 
 | Key | Action |
 | --- | --- |
@@ -27,10 +31,12 @@ bookmark tabs: Recipes, Shop, Seeds and Workers.
 | Esc | Close the book |
 | W / S, Up / Down (Recipes) | Select a recipe |
 | E / Space, or left click (Recipes, at a station) | Brew/fuse the selected (clicked) recipe |
-| Left click (Shop) | Buy a seed, or start placing a station / plot |
+| Left click (Shop) | Start placing a station / plot / harvest basket; or select a seed |
+| - / + and Buy (Shop seeds) | Choose how many of the selected seed to buy (1-20), then buy them all |
+| Auto-buy box (Shop seeds) | Whenever that seed runs out, buy that many again (gold permitting); auto-bought seeds show a * |
 | Left click on a job (Workers) | Reassign that worker: it finishes its current task, then heads to the new job |
 
-While placing stations or plots from the Shop:
+While placing stations, plots or baskets from the Shop:
 
 | Key | Action |
 | --- | --- |

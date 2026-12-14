@@ -9,8 +9,10 @@ extends CharacterBody2D
 ##  - Garden: tends the garden's plots. Whenever it's free it takes the best
 ##    job no other worker has claimed:
 ##     1. a ripe (READY) crop: harvest it (the bed is left empty), carry
-##        the herbs to the basket and deposit them (adds that herb type,
-##        e.g. "Mint", to the Inventory);
+##        the herbs to the nearest harvest basket and deposit them (adds
+##        that herb type, e.g. "Mint", to the Inventory); with no basket in
+##        the garden (they're bought from the Shop) it holds the herbs and
+##        waits until one is placed;
 ##     2. a plot the player reserved with a seed (Crop.reserve): plant it;
 ##     3. an empty plot, if there are seeds in the Inventory: grab one (the
 ##        type you have most of; it is taken from the Inventory and the
@@ -50,7 +52,7 @@ enum Assignment { GARDEN, BREWER, FUSER, SERVER }
 enum State {
 	IDLE, WANDER, WALK_TO_PLOT, PLANT, HARVEST, WALK_TO_BASKET, DEPOSIT,
 	TRAVEL, CHANGING_ROOM, AT_STATION, ON_CALL, TAKE_POTION, SERVING,
-	STOCK_SHELF,
+	STOCK_SHELF, WAIT_BASKET,
 }
 enum Job { NONE, PLANT, HARVEST }
 
@@ -79,8 +81,6 @@ static var _serve_claims: Dictionary = {}
 
 ## Parent node whose Crop children are the plots (found if unset).
 @export var plots: Node
-## Control (basket sprite) the worker deposits into (found if unset).
-@export var basket: Control
 ## Trait id from worker.traits ("" = no trait, e.g. the starting worker).
 @export var trait_id := ""
 @export var assignment: Assignment = Assignment.GARDEN
@@ -114,6 +114,8 @@ var _stuck_time := 0.0
 var _plot: Crop
 var _job: Job = Job.NONE
 var _carrying := ""  # herb type picked at the last harvest
+var _basket: HarvestBasket  # basket being walked to with the harvest
+var _basket_target := Vector2.ZERO  # its drop point when the walk began
 var _potions: Array[String] = []  # potion ids in hand (for a shelf or a customer)
 var _station: Station
 var _shelf: PotionDisplay  # shelf being walked to (to take from or stock)
@@ -203,7 +205,7 @@ func _current_task() -> String:
 	match state:
 		State.PLANT:
 			return "planting"
-		State.HARVEST, State.WALK_TO_BASKET, State.DEPOSIT:
+		State.HARVEST, State.WALK_TO_BASKET, State.DEPOSIT, State.WAIT_BASKET:
 			return "the harvest"
 		State.CHANGING_ROOM:
 			return "going through the door"
@@ -219,8 +221,6 @@ func _find_rooms() -> void:
 			_store = room
 	if plots == null and _garden:
 		plots = _garden.get_node("Plots")
-	if basket == null and _garden:
-		basket = _garden.get_node("Basket") as Control
 
 
 func _apply_trait() -> void:
@@ -348,8 +348,19 @@ func _physics_process(delta: float) -> void:
 				print("Worker harvested %s from %s" % [_carrying, _plot.name])
 				_enter_state(State.WALK_TO_BASKET)
 		State.WALK_TO_BASKET:
-			if _follow_path():
-				_enter_state(State.DEPOSIT)
+			if not is_instance_valid(_basket) or _basket.is_queued_for_deletion():
+				_enter_state(State.WALK_TO_BASKET)  # it went; find another
+			elif _follow_path():
+				if _basket.drop_point().distance_to(_basket_target) > 4.0:
+					_enter_state(State.WALK_TO_BASKET)  # it was moved; follow it
+				else:
+					_enter_state(State.DEPOSIT)
+		State.WAIT_BASKET:
+			_wait_left -= delta
+			if _wait_left <= 0.0:
+				_wait_left = 0.5
+				if HarvestBasket.nearest(get_tree(), global_position):
+					_enter_state(State.WALK_TO_BASKET)
 		State.DEPOSIT:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
@@ -414,7 +425,16 @@ func _enter_state(new_state: State) -> void:
 			_facing = "right"
 		State.WALK_TO_BASKET:
 			_release_plot()
-			_path = _route(_rect_center(basket))
+			_basket = HarvestBasket.nearest(get_tree(), global_position)
+			if _basket == null:
+				print("Worker has no basket for its %s - waiting with it" % _carrying)
+				state = State.WAIT_BASKET
+				_wait_left = 0.5
+			else:
+				_basket_target = _basket.drop_point()
+				_path = _route(_basket_target)
+		State.WAIT_BASKET:
+			_wait_left = 0.5
 		State.DEPOSIT:
 			Inventory.add(_carrying if _carrying != "" else Inventory.HERB, _herbs_per_trip)
 			_wait_left = _deposit_time
@@ -621,6 +641,8 @@ func status() -> String:
 			return "Harvesting"
 		State.WALK_TO_BASKET, State.DEPOSIT:
 			return "Carrying herbs"
+		State.WAIT_BASKET:
+			return "Holding herbs - needs a basket"
 		State.CHANGING_ROOM:
 			return "Going through the door"
 		State.AT_STATION:

@@ -18,6 +18,19 @@ const DEBUG_GOLD := 1000
 
 func _ready() -> void:
 	print(Controls.describe())
+	UiKit.apply_global_theme()
+	# First child, so it sees Esc last (after the Book, placement, popups).
+	var pause_menu := PauseMenu.new()
+	pause_menu.name = "PauseMenu"
+	add_child(pause_menu)
+	move_child(pause_menu, 0)
+	var summary := EndOfDayPanel.new()
+	summary.name = "EndOfDayPanel"
+	add_child(summary)
+	var auto_buy := SeedAutoBuy.new()
+	auto_buy.name = "SeedAutoBuy"
+	add_child(auto_buy)
+	_style_hud()
 	for room: Room in $Rooms.get_children():
 		_rooms[room.room_id] = room
 		for door in room.get_doors():
@@ -35,6 +48,22 @@ func _process(_delta: float) -> void:
 ## The room the player is in (store or garden).
 func current_room() -> Room:
 	return _rooms[_current_room]
+
+
+## The HUD readouts sit on an Oakhold plank along the top of the screen.
+func _style_hud() -> void:
+	var hud := get_node_or_null("HUD")
+	if hud == null:
+		return
+	var plank := Panel.new()
+	plank.name = "TopBar"
+	plank.position = Vector2(0, -2)
+	plank.size = Vector2(480, 18)
+	plank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plank.add_theme_stylebox_override("panel", UiKit.box("panel_flat", Vector4i(4, 4, 4, 4)))
+	plank.self_modulate = Color(0.42, 0.3, 0.2, 0.92)  # dark wood, so the white text reads
+	hud.add_child(plank)
+	hud.move_child(plank, 0)
 
 
 ## Centres the camera (anchored at its top-left) on the player, clamped to

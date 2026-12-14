@@ -5,7 +5,8 @@ extends RefCounted
 ## drops into the same AnimatedSprite2D; OFFSETS puts each one's feet where
 ## the wizard's are, and HEAD_RAISE says how much taller than the wizard it
 ## is (to lift name labels and bubbles). tools/build_characters.py builds
-## the frames and prints both numbers. A customer gets a random look when it
+## the frames and prints both numbers. The Archer, Eleonore and Joanna are
+## side-view sheets the tool halves and mirrors into assets/characters/generated/. A customer gets a random look when it
 ## spawns and keeps it when hired as a worker.
 
 const WIZARD := &"wizard"
@@ -20,6 +21,9 @@ const FRAMES := {
 	&"king_slime": preload("res://assets/characters/king_slime_frames.tres"),
 	&"elemental": preload("res://assets/characters/elemental_frames.tres"),
 	&"orc": preload("res://assets/characters/orc_frames.tres"),
+	&"archer": preload("res://assets/characters/archer_frames.tres"),
+	&"eleonore": preload("res://assets/characters/eleonore_frames.tres"),
+	&"joanna": preload("res://assets/characters/joanna_frames.tres"),
 }
 
 const OFFSETS := {
@@ -33,12 +37,18 @@ const OFFSETS := {
 	&"king_slime": Vector2(0, -18),
 	&"elemental": Vector2(0, -12),
 	&"orc": Vector2(0, -12),
+	&"archer": Vector2(0, -8),
+	&"eleonore": Vector2(0, -4),
+	&"joanna": Vector2(0, -3),
 }
 
 const HEAD_RAISE := {
 	&"king_slime": 2.0,
 	&"elemental": 12.0,
 	&"orc": 6.0,
+	&"archer": 2.0,
+	&"eleonore": 4.0,
+	&"joanna": 2.0,
 }
 
 const NAMES := {
@@ -51,6 +61,9 @@ const NAMES := {
 	&"king_slime": "King Slime",
 	&"elemental": "Elemental Spirit",
 	&"orc": "Orc Warlord",
+	&"archer": "Archer",
+	&"eleonore": "Eleonore",
+	&"joanna": "Joanna",
 }
 
 

@@ -1,0 +1,106 @@
+class_name EndOfDayPanel
+extends CanvasLayer
+## The End of Day summary, shown when Evening starts (DayCycle): money made
+## from sales, money spent on building and seeds (and hiring), wages paid
+## and the net profit, from the Ledger. The game keeps running; Close (or
+## the next morning) hides it. Updates live while open, so late sales in the
+## evening still count.
+
+const WINDOW := Rect2(130, 58, 220, 0)  # height fits the content
+
+var _day_label: Label
+var _rows: Dictionary = {}  # key -> value Label
+var _hire_row: Control
+var _net: Label
+var _day := 0
+
+
+func _ready() -> void:
+	add_to_group("end_of_day_panel")
+	layer = 8
+	_build()
+	visible = false
+	Inventory.changed.connect(func(_i: String, _c: int) -> void: if visible: refresh())
+
+
+func show_for(day: int) -> void:
+	_day = day
+	visible = true
+	refresh()
+
+
+func close() -> void:
+	visible = false
+
+
+func _build() -> void:
+	var window := PanelContainer.new()
+	window.position = WINDOW.position
+	window.size = WINDOW.size
+	window.add_theme_stylebox_override("panel", UiKit.panel("panel_window", Vector4(12, 8, 12, 8)))
+	add_child(window)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 3)
+	window.add_child(column)
+	_day_label = UiKit.heading("End of Day")
+	column.add_child(_day_label)
+	column.add_child(UiKit.rule(196))
+	var body := PanelContainer.new()
+	body.add_theme_stylebox_override("panel", UiKit.panel("panel_inset", Vector4(8, 4, 8, 4)))
+	column.add_child(body)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	body.add_child(list)
+	_add_row(list, "sales", "Money Made (Sales)")
+	_add_row(list, "spent", "Money Spent (Build/Seeds)")
+	_hire_row = _add_row(list, "hire", "Money Spent (Hiring)")
+	_add_row(list, "wages", "Wages Paid")
+	list.add_child(UiKit.rule(180))
+	var net_row := HBoxContainer.new()
+	var net_name := UiKit.label("Net Profit")
+	net_name.add_theme_font_override("font", load("res://assets/fonts/PixelFonts/Fonts/PattyPixel-Bold.ttf"))
+	net_name.add_theme_font_size_override("font_size", 12)
+	net_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	net_row.add_child(net_name)
+	_net = UiKit.label("0g")
+	_net.add_theme_font_override("font", load("res://assets/fonts/PixelFonts/Fonts/PattyPixel-Bold.ttf"))
+	_net.add_theme_font_size_override("font_size", 12)
+	net_row.add_child(_net)
+	list.add_child(net_row)
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(bottom)
+	var close_button := UiKit.button("Close", Vector2(56, 16))
+	close_button.pressed.connect(close)
+	bottom.add_child(close_button)
+
+
+func _add_row(list: VBoxContainer, key: String, text: String) -> Control:
+	var row := HBoxContainer.new()
+	var name_label := UiKit.label(text)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name_label)
+	var value := UiKit.label("0g")
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value)
+	list.add_child(row)
+	_rows[key] = value
+	_rows[key + "_name"] = name_label
+	return row
+
+
+func refresh() -> void:
+	_day_label.text = "End of Day %d" % _day
+	(_rows.sales as Label).text = "+%dg (%d sold)" % [Ledger.sales, Ledger.sale_count]
+	(_rows.sales as Label).add_theme_color_override("font_color", UiKit.GOOD)
+	(_rows.spent as Label).text = "-%dg" % (Ledger.build_spent + Ledger.seed_spent)
+	(_rows.spent as Label).add_theme_color_override("font_color", UiKit.BAD)
+	_hire_row.visible = Ledger.hire_spent > 0
+	(_rows.hire as Label).text = "-%dg" % Ledger.hire_spent
+	(_rows.hire as Label).add_theme_color_override("font_color", UiKit.BAD)
+	(_rows.wages_name as Label).text = "Wages Paid (%d worker%s)" % [Ledger.wage_workers, "" if Ledger.wage_workers == 1 else "s"]
+	(_rows.wages as Label).text = "-%dg" % Ledger.wages
+	(_rows.wages as Label).add_theme_color_override("font_color", UiKit.BAD)
+	var net := Ledger.net()
+	_net.text = ("+%dg" if net >= 0 else "-%dg") % absi(net)
+	_net.add_theme_color_override("font_color", UiKit.GOOD if net >= 0 else UiKit.BAD)

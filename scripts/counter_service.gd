@@ -55,6 +55,7 @@ func sell(customer: Customer, seller: String, potion: String) -> bool:
 	print("%s sold%s! +%d gold" % [Inventory.display_name(potion),
 		" by the %s" % seller if seller != "" else "", price])
 	Rating.record_sale()
+	Ledger.record_sale(price)
 	customer.serve()
 	CoinPop.spawn(customer, price)
 	return true

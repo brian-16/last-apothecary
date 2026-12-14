@@ -6,6 +6,9 @@ const CORNER_ASSIST := 6
 
 ## When false the player ignores movement input (e.g. during door travel).
 var input_enabled := true
+## True while a menu (the Book) is open over the game: the player stands
+## still but the world keeps running.
+var ui_blocked := false
 
 ## Station this body is working at (one station per body), or null.
 var occupied_station: Station = null
@@ -24,7 +27,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	var direction := Vector2.ZERO
-	if input_enabled:
+	if input_enabled and not ui_blocked:
 		direction = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	velocity = direction * _speed
 	move_and_slide()

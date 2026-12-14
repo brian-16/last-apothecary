@@ -1,6 +1,9 @@
 class_name Hiring
 extends Node
 ## Hiring and staff management (design doc §10).
+##  - Clicking a customer waiting inside (in a line, or for a place in
+##    one) pops a "Hire" button over their head, wherever the player is;
+##    clicking it hires them. Clicking anywhere else hides it.
 ##  - "hire" (H) next to a customer waiting in a counter line (within
 ##    hiring.hire_range) hires them: they leave the queue, the player pays
 ##    hiring.cost gold, and they become a Worker on the spot, keeping their
@@ -9,8 +12,8 @@ extends Node
 ##    start on a random job (Garden, Brewer, Fuser or Server) and head to it.
 ##  - "assign_worker" (C) next to a worker (within hiring.assign_range)
 ##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
-## Capped at hiring.max_workers (all workers counted). Wages (10g/day) are
-## not simulated yet.
+## Capped at hiring.max_workers (all workers counted). Wages
+## (worker.daily_wage) are paid at dusk by DayCycle.
 
 @export var worker_scene: PackedScene
 @export var garden: Room
@@ -19,6 +22,9 @@ var _cost: int
 var _max_workers: int
 var _hire_range: float
 var _assign_range: float
+## The Hire button showing over a customer's head, if any.
+var _popup: Node2D
+var _popup_customer: Customer
 
 
 func _ready() -> void:
@@ -29,6 +35,16 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var click := event as InputEventMouseButton
+	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		var point := get_viewport().get_canvas_transform().affine_inverse() * click.position
+		var customer := _customer_at(point)
+		if customer:
+			get_viewport().set_input_as_handled()
+			show_hire_button(customer)
+		else:
+			hide_hire_button()
+		return
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if player == null or not player.input_enabled:
 		return
@@ -56,6 +72,7 @@ func hire_customer(customer: Customer) -> Worker:
 	if not Inventory.remove_all({"gold": _cost}):
 		print("Can't hire: need %d gold" % _cost)
 		return null
+	Ledger.record_hire(_cost)
 	var t := _roll_trait()
 	var room := customer.get_parent()
 	while room and not room is Room:
@@ -72,6 +89,55 @@ func hire_customer(customer: Customer) -> Worker:
 	print("Hired %s %s for %d gold - trait: %s - starting job: %s" % [
 		"an" if who[0].to_lower() in "aeiou" else "a", who, _cost, _describe(t), worker.assignment_name])
 	return worker
+
+
+## The waiting customer whose body is under a (global) point, or null.
+func _customer_at(point: Vector2) -> Customer:
+	for node in get_tree().get_nodes_in_group("counter_service"):
+		for customer in (node as CounterService).customers_in_line():
+			var feet := customer.global_position
+			var raise := CharacterLooks.head_raise(customer.look)
+			if Rect2(feet + Vector2(-8, -24 - raise), Vector2(16, 28 + raise)).has_point(point):
+				return customer
+	return null
+
+
+## Pops a "Hire (50g)" button over a waiting customer's head.
+func show_hire_button(customer: Customer) -> void:
+	hide_hire_button()
+	_popup_customer = customer
+	_popup = Node2D.new()
+	_popup.name = "HirePopup"
+	_popup.z_index = 40
+	_popup.position = customer.to_local(customer.head_position()) + Vector2(0, -10)
+	customer.add_child(_popup)
+	var button := UiKit.button("Hire %dg" % _cost, Vector2(46, 15))
+	button.position = Vector2(-23, -15)
+	button.disabled = Inventory.count("gold") < _cost
+	button.pressed.connect(_on_hire_pressed.bind(customer))
+	_popup.add_child(button)
+	_popup.scale = Vector2(0.4, 0.4)
+	_popup.create_tween().tween_property(_popup, "scale", Vector2.ONE, 0.1)
+	print("Hire button over the %s (%dg)" % [CharacterLooks.display_name(customer.look), _cost])
+
+
+func hide_hire_button() -> void:
+	if is_instance_valid(_popup):
+		_popup.queue_free()
+	_popup = null
+	_popup_customer = null
+
+
+func _on_hire_pressed(customer: Customer) -> void:
+	hide_hire_button()
+	if is_instance_valid(customer) and customer.is_in_line():
+		hire_customer(customer)
+
+
+func _process(_delta: float) -> void:
+	# The customer left the line (served, gave up): drop their button.
+	if _popup_customer and (not is_instance_valid(_popup_customer) or not _popup_customer.is_in_line()):
+		hide_hire_button()
 
 
 func _nearest_waiting_customer(from: Vector2) -> Customer:

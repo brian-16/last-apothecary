@@ -108,3 +108,80 @@ static func rule(width: float) -> TextureRect:
 	r.stretch_mode = TextureRect.STRETCH_TILE
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## A panel box: "panel_window" (framed window), "panel_flat", "panel_inset".
+static func panel(part := "panel_window", content := Vector4(8, 6, 8, 6)) -> StyleBoxTexture:
+	var margins := Vector4i(8, 8, 8, 8) if part == "panel_window" else Vector4i(4, 4, 4, 4)
+	return box(part, margins, content)
+
+
+## A plain (fixed-size) texture as a theme icon.
+static func _icon(part: String) -> Texture2D:
+	return texture(part)
+
+
+static var _themed := false
+
+## Puts the Oakhold look on the project theme, so every Button, panel,
+## slider, toggle, checkbox, progress bar and tooltip in the game uses it
+## (pieces built with button() / label() keep their own overrides). Called
+## once at startup (Main).
+static func apply_global_theme() -> void:
+	if _themed:
+		return
+	_themed = true
+	var theme := ThemeDB.get_project_theme()
+	if theme == null:
+		return
+	var content := Vector4(3, 1, 3, 3)
+	for kind in ["Button", "OptionButton", "MenuButton"]:
+		theme.set_stylebox("normal", kind, box("button_normal", Vector4i(4, 4, 4, 4), content))
+		theme.set_stylebox("hover", kind, box("button_hover", Vector4i(4, 4, 4, 4), content))
+		theme.set_stylebox("pressed", kind, box("button_pressed", Vector4i(4, 4, 4, 4), content))
+		theme.set_stylebox("hover_pressed", kind, box("button_pressed", Vector4i(4, 4, 4, 4), content))
+		theme.set_stylebox("disabled", kind, box("button_disabled", Vector4i(4, 4, 4, 4), content))
+		theme.set_stylebox("focus", kind, StyleBoxEmpty.new())
+		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+			theme.set_color(state, kind, BUTTON_TEXT)
+		theme.set_color("font_disabled_color", kind, BUTTON_TEXT_DISABLED)
+	theme.set_stylebox("panel", "PanelContainer", panel("panel_window"))
+	theme.set_stylebox("panel", "Panel", panel("panel_window"))
+	theme.set_stylebox("panel", "PopupPanel", panel("panel_window"))
+	theme.set_stylebox("panel", "TooltipPanel", box("tooltip", Vector4i(4, 4, 4, 4), Vector4(4, 2, 4, 2)))
+	theme.set_color("font_color", "TooltipLabel", INK)
+	# Sliders: wooden track, filled groove, knob.
+	theme.set_stylebox("slider", "HSlider", box("slider_track", Vector4i(4, 2, 4, 2), Vector4(0, 3, 0, 3)))
+	theme.set_stylebox("grabber_area", "HSlider", box("slider_fill", Vector4i(4, 2, 4, 2), Vector4(0, 3, 0, 3)))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", box("slider_fill", Vector4i(4, 2, 4, 2), Vector4(0, 3, 0, 3)))
+	theme.set_icon("grabber", "HSlider", _icon("slider_knob"))
+	theme.set_icon("grabber_highlight", "HSlider", _icon("slider_knob_hover"))
+	theme.set_icon("grabber_disabled", "HSlider", _icon("slider_knob"))
+	# Toggles and checkboxes.
+	for kind in ["CheckButton", "CheckBox"]:
+		for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+			theme.set_stylebox(state, kind, StyleBoxEmpty.new())
+		theme.set_color("font_color", kind, INK)
+		theme.set_color("font_hover_color", kind, INK)
+		theme.set_color("font_pressed_color", kind, INK)
+		theme.set_color("font_hover_pressed_color", kind, INK)
+		theme.set_color("font_focus_color", kind, INK)
+	theme.set_icon("checked", "CheckButton", _icon("toggle_on"))
+	theme.set_icon("unchecked", "CheckButton", _icon("toggle_off"))
+	theme.set_icon("checked_disabled", "CheckButton", _icon("toggle_on_disabled"))
+	theme.set_icon("unchecked_disabled", "CheckButton", _icon("toggle_off_disabled"))
+	theme.set_icon("checked", "CheckBox", _icon("checkbox_on"))
+	theme.set_icon("unchecked", "CheckBox", _icon("checkbox_off"))
+	theme.set_icon("checked_disabled", "CheckBox", _icon("checkbox_on_disabled"))
+	theme.set_icon("unchecked_disabled", "CheckBox", _icon("checkbox_off_disabled"))
+	# Bars, text fields, scrollbars.
+	theme.set_stylebox("background", "ProgressBar", box("bar_empty", Vector4i(1, 0, 1, 0)))
+	theme.set_stylebox("fill", "ProgressBar", box("bar_fill_green", Vector4i(1, 0, 1, 0)))
+	for kind in ["LineEdit", "SpinBox"]:
+		theme.set_stylebox("normal", kind, box("input", Vector4i(4, 4, 4, 4), Vector4(4, 1, 4, 1)))
+		theme.set_stylebox("focus", kind, box("input_focus", Vector4i(4, 4, 4, 4), Vector4(4, 1, 4, 1)))
+		theme.set_color("font_color", kind, INK)
+	theme.set_stylebox("scroll", "VScrollBar", box("scroll_track_v", Vector4i(1, 4, 1, 4)))
+	theme.set_stylebox("grabber", "VScrollBar", box("scroll_thumb_v", Vector4i(1, 4, 1, 4)))
+	theme.set_stylebox("grabber_highlight", "VScrollBar", box("scroll_thumb_v_hover", Vector4i(1, 4, 1, 4)))
+	theme.set_stylebox("grabber_pressed", "VScrollBar", box("scroll_thumb_v_hover", Vector4i(1, 4, 1, 4)))

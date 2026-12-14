@@ -7,8 +7,9 @@ extends CanvasLayer
 ##   Seeds (I)      - the seeds and herbs you own
 ##   Workers (P)    - every worker's job, click to reassign
 ## Each tab fills the two pages (BookTab). The book opens with the sheet's
-## opening frames and turns a page when you switch tabs. While it's open
-## the game is paused. A tab's key switches to it (or closes the book if
+## opening frames and turns a page when you switch tabs. The game keeps
+## running behind it (customers and workers carry on); only the player
+## stands still while it's open. A tab's key switches to it (or closes the book if
 ## it's already showing); Esc closes. At a station, E or Tab opens that
 ## station's recipes (Station calls open()).
 
@@ -67,7 +68,7 @@ func _ready() -> void:
 
 func _build() -> void:
 	_dim = ColorRect.new()
-	_dim.color = Color(0, 0, 0, 0.45)
+	_dim.color = Color(0, 0, 0, 0.3)
 	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_dim)
@@ -141,7 +142,7 @@ func open_tab(which: int) -> void:
 	tab = which as Tab
 	visible = true
 	_closing = false
-	get_tree().paused = true
+	_hold_player(true)
 	_show_pages(false)
 	_show_tabs(false)
 	_play(OPENING, false, _show_tab)
@@ -160,8 +161,15 @@ func _finish_close() -> void:
 	visible = false
 	_closing = false
 	(_tabs[Tab.RECIPES] as RecipesTab).station = null
+	_hold_player(false)
 	_player = null
-	get_tree().paused = false
+
+
+## Keeps the player from walking while the book is open.
+func _hold_player(held: bool) -> void:
+	var p := player()
+	if p:
+		p.ui_blocked = held
 
 
 ## Shows another tab, turning a page (backwards if it's to the left).

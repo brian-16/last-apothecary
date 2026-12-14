@@ -1,8 +1,8 @@
 class_name DayCycle
 extends Node
 ## Day cycle (design doc §13): Morning (curation, door closed) -> Day
-## (door open, walk-ins spawn) -> Evening (door closed; wages and summary
-## later) -> next Morning. Phase lengths come from data/config.json
+## (door open, walk-ins spawn) -> Evening (door closed; wages paid, the
+## End of Day summary shown) -> next Morning. Phase lengths come from data/config.json
 ## "day_cycle". Call start() once listeners are connected.
 ## Debug builds: the "next_phase" action (N) skips to the next phase.
 
@@ -85,7 +85,29 @@ func _enter(new_phase: Phase) -> void:
 	phase = new_phase
 	time_left = _durations[phase]
 	print("Day %d - %s" % [day, phase_name(phase)])
+	if phase == Phase.MORNING:
+		Ledger.reset()
 	if phase == Phase.EVENING:
-		# Wages aren't simulated yet (design doc §10: 10g/worker at day end).
-		print("Day Over - Wages Paid")
+		_pay_wages()
 	phase_changed.emit(phase, day)
+	if phase == Phase.EVENING:
+		var panel := get_tree().get_first_node_in_group("end_of_day_panel") as EndOfDayPanel
+		if panel:
+			panel.show_for(day)
+	elif phase == Phase.MORNING:
+		var panel := get_tree().get_first_node_in_group("end_of_day_panel") as EndOfDayPanel
+		if panel:
+			panel.close()
+
+
+## Dusk: every worker is paid worker.daily_wage (design doc §10), as far as
+## the gold goes.
+func _pay_wages() -> void:
+	var workers := get_tree().get_nodes_in_group("workers").size()
+	var owed := workers * int(Config.get_value("worker.daily_wage", 10))
+	var paid := mini(owed, Inventory.count("gold"))
+	if paid > 0:
+		Inventory.remove_all({"gold": paid})
+	Ledger.record_wages(paid, workers)
+	print("Day Over - Wages Paid: %dg to %d worker(s)%s" % [paid, workers,
+		"" if paid == owed else " (short %dg)" % (owed - paid)])

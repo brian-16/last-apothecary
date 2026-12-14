@@ -46,6 +46,10 @@ func can_place_plot(cell: Vector2i) -> bool:
 	for crop in plots():
 		if cell_of(crop.global_position + Vector2(8, 8)) == cell:
 			return false
+	for basket in HarvestBasket.all(get_tree()):
+		var top_left := cell_of(basket.global_position - Vector2(HarvestBasket.FOOTPRINT.x / 2.0, HarvestBasket.FOOTPRINT.y) + Vector2.ONE)
+		if Rect2i(top_left, Vector2i(2, 2)).has_point(cell):
+			return false
 	return true
 
 

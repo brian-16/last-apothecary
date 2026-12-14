@@ -178,7 +178,14 @@ GARDEN_PATH = GARDEN_TERRACE_BASE + 3
 GARDEN_STAIRS = GARDEN_TERRACE_BASE + 4
 GARDEN_CURB_LEFT = {lvl: GARDEN_TERRACE_BASE + 4 + lvl for lvl in (1, 2, 3)}
 GARDEN_CURB_RIGHT = {lvl: GARDEN_TERRACE_BASE + 7 + lvl for lvl in (1, 2, 3)}
-GARDEN_TILE_COUNT = GARDEN_TERRACE_BASE + 11
+GARDEN_TERRACE_COUNT = GARDEN_TERRACE_BASE + 11
+# Then grass variants (plain blades, then flowers and pebbles) and cobble
+# variants from the environment pack (tools/build_garden_art.py).
+import build_garden_art as garden_art  # noqa: E402
+GARDEN_GRASS_PLAIN = (GARDEN_TERRACE_COUNT, len(garden_art.GRASS_PLAIN))
+GARDEN_GRASS_FLOWERS = (GARDEN_TERRACE_COUNT + len(garden_art.GRASS_PLAIN), len(garden_art.GRASS_FLOWERS))
+GARDEN_COBBLES = (GARDEN_GRASS_FLOWERS[0] + GARDEN_GRASS_FLOWERS[1], len(garden_art.COBBLES))
+GARDEN_TILE_COUNT = GARDEN_COBBLES[0] + GARDEN_COBBLES[1]
 
 # Terrace front walls (garden_walls.png, 16x32 cells drawn on a Y-sorted
 # layer): the bottom 16 px is the stone face filling the wall's own row,
@@ -411,13 +418,11 @@ def build_rug(size: tuple[int, int]) -> None:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
 
-    # Garden: dirt base; hedge (bush over grass) for the solid border; grass
-    # as an A2 autotile so it gets proper edges against the dirt paths.
-    grass_interior = a2_fill(FARM_A2, 0, 1)
-    bush = crop("Farm/tile-B-05.png", (0, 384, 48, 432))
-    atlas("garden_tiles", [a2_fill(FARM_A2, 0, 0), over(grass_interior, bush)]
-          + [autotile_tile(FARM_A2, 0, 1, q) for q in GRASS_SHAPES]
-          + build_terrace_art())
+    # Garden: the environment pack's grass, cobbles and brick walls (see
+    # tools/build_garden_art.py), in the atlas layout above.
+    tiles = garden_art.build(len(GRASS_SHAPES))[0]
+    assert len(tiles) == GARDEN_TILE_COUNT
+    atlas("garden_tiles", tiles)
 
     atlas("store_tiles", [
         a2_fill(TAVERN_A2, 1, 0),

@@ -1,0 +1,54 @@
+class_name Ledger
+extends RefCounted
+## Today's money, for the End of Day summary: what sales brought in, what
+## was spent on building, seeds and hiring, and the wages paid at dusk.
+## Reset at the start of each day (DayCycle). Static, so anything that moves
+## gold just calls Ledger.record_*().
+
+static var sales := 0
+static var sale_count := 0
+static var build_spent := 0
+static var seed_spent := 0
+static var hire_spent := 0
+static var wages := 0
+static var wage_workers := 0
+
+
+static func reset() -> void:
+	sales = 0
+	sale_count = 0
+	build_spent = 0
+	seed_spent = 0
+	hire_spent = 0
+	wages = 0
+	wage_workers = 0
+
+
+static func record_sale(amount: int) -> void:
+	sales += amount
+	sale_count += 1
+
+
+static func record_build(amount: int) -> void:
+	build_spent += amount
+
+
+static func record_seeds(amount: int) -> void:
+	seed_spent += amount
+
+
+static func record_hire(amount: int) -> void:
+	hire_spent += amount
+
+
+static func record_wages(amount: int, workers: int) -> void:
+	wages += amount
+	wage_workers = workers
+
+
+static func spent() -> int:
+	return build_spent + seed_spent + hire_spent
+
+
+static func net() -> int:
+	return sales - spent() - wages

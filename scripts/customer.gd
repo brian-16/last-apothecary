@@ -17,8 +17,10 @@ signal walked_out(customer: Customer, reason: String)
 
 enum State { WALK_TO_DOOR, WAIT_OUTSIDE, ENTER, WAIT_FOR_SPOT, IN_LINE, LEAVE }
 
-## Tint after buying (walks out happy).
-const HAPPY_MODULATE := Color(0.6, 1.0, 0.6)
+## The heart that pops up in a speech bubble when a customer buys.
+const HEART_SHEET := preload("res://assets/ui/PixelUIPickupFX/01_Collectibles/heart_pickup_loop_16_16x16_8f.png")
+## Seconds the happy bubble stays up as they walk out.
+const HAPPY_TIME := 2.6
 ## Seconds a served customer stays put (while the coins pop) before leaving.
 const SERVED_LINGER := 0.7
 
@@ -128,10 +130,11 @@ func waited_time() -> float:
 	return _patience - _patience_left if is_in_line() else 0.0
 
 
-## Called when a sale is made: turn happy (green) and walk out.
+## Called when a sale is made: a little hop of joy, a heart in a speech
+## bubble over their head, and they walk out.
 func serve() -> void:
-	_sprite.modulate = HAPPY_MODULATE
 	served.emit(self)
+	_show_happy()
 	_leave_from_counter()
 	_linger = SERVED_LINGER
 
@@ -139,6 +142,55 @@ func serve() -> void:
 ## Where coins pop out when this customer pays (global): just above the head.
 func head_position() -> Vector2:
 	return _bubble.global_position + Vector2(0, 4)
+
+
+static var _heart_frames: SpriteFrames
+
+
+func _show_happy() -> void:
+	var bubble := Node2D.new()
+	bubble.name = "HappyBubble"
+	bubble.position = _bubble.position + Vector2(0, -12)
+	bubble.z_index = 20
+	add_child(bubble)
+	var back := Panel.new()
+	back.add_theme_stylebox_override("panel", UiKit.box("tooltip", Vector4i(4, 4, 4, 4)))
+	back.position = Vector2(-9, -9)
+	back.size = Vector2(18, 16)
+	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.add_child(back)
+	var heart := AnimatedSprite2D.new()
+	heart.sprite_frames = _hearts()
+	heart.position = Vector2(0, -1)
+	heart.scale = Vector2(0.75, 0.75)
+	heart.play(&"default")
+	bubble.add_child(heart)
+	bubble.scale = Vector2(0.2, 0.2)
+	var pop := create_tween()
+	pop.tween_property(bubble, "scale", Vector2(1.15, 1.15), 0.12)
+	pop.tween_property(bubble, "scale", Vector2.ONE, 0.08)
+	pop.tween_interval(HAPPY_TIME)
+	pop.tween_property(bubble, "modulate:a", 0.0, 0.3)
+	pop.tween_callback(bubble.queue_free)
+	# Two quick hops of joy.
+	var base_y := _sprite.position.y
+	var hop := create_tween()
+	for i in 2:
+		hop.tween_property(_sprite, "position:y", base_y - 3.0, 0.09).set_ease(Tween.EASE_OUT)
+		hop.tween_property(_sprite, "position:y", base_y, 0.09).set_ease(Tween.EASE_IN)
+
+
+static func _hearts() -> SpriteFrames:
+	if _heart_frames:
+		return _heart_frames
+	_heart_frames = SpriteFrames.new()
+	_heart_frames.set_animation_speed(&"default", 10.0)
+	for i in 8:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = HEART_SHEET
+		atlas.region = Rect2(i * 16, 0, 16, 16)
+		_heart_frames.add_frame(&"default", atlas)
+	return _heart_frames
 
 
 ## Hired by the player (Hiring): leave the queue and disappear; a Worker

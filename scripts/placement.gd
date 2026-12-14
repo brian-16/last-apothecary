@@ -16,7 +16,15 @@ extends Node2D
 ## staff stand at counters, shelves and stations, the doorways), and not
 ## over the player; a solid piece (shelf, counter) must also leave all of
 ## those spots reachable. A plot needs a free plantable cell
-## (Garden.can_place_plot).
+## (Garden.can_place_plot). A Harvest Basket goes on any open garden
+## cells off the plots.
+##
+## Moving furniture: left-click and hold (or drag) on a Cauldron, Seed
+## Forge, Display Shelf, Customer Counter or Harvest Basket picks it up; a
+## ghost follows the mouse and letting go puts it down there if it fits
+## (same rules as placing a new one, ignoring its own old spot), or back
+## where it was if not. Right click or Esc while dragging puts it back. A
+## counter with customers in line, or a station mid-brew, can't be moved.
 
 const VALID_COLOR := Color(0.35, 1.0, 0.4, 0.55)
 const INVALID_COLOR := Color(1.0, 0.3, 0.25, 0.55)
@@ -24,11 +32,16 @@ const STATION_SCENE := preload("res://scenes/Station.tscn")
 const SHELF_SCENE := preload("res://scenes/PotionDisplay.tscn")
 const COUNTER_SCENE := preload("res://scenes/CustomerCounter.tscn")
 const PLOT_SOIL := preload("res://assets/art/plot_soil.png")
+const BASKET_SCENE := preload("res://scenes/HarvestBasket.tscn")
+## Seconds a press must be held on furniture before it's picked up (moving
+## the mouse a few px picks it up at once).
+const DRAG_HOLD := 0.2
+const DRAG_SLOP := 3.0
 const CELL := Room.CELL
 
 ## Node name stem for each kind ("Counter4", "Cauldron2"...).
 const NAMES := {"cauldron": "Cauldron", "seed_forge": "SeedForge",
-	"display_shelf": "PotionDisplay", "customer_counter": "Counter"}
+	"display_shelf": "PotionDisplay", "customer_counter": "Counter", "harvest_basket": "Basket"}
 
 ## kind -> {room, size (cells), texture, label}
 var _kinds := {
@@ -42,6 +55,8 @@ var _kinds := {
 		"texture": preload("res://assets/art/counter_end.png")},
 	"garden_plot": {"room": &"garden", "size": Vector2i(1, 1), "label": "Garden Plot",
 		"texture": PLOT_SOIL},
+	"harvest_basket": {"room": &"garden", "size": Vector2i(2, 2), "label": "Harvest Basket",
+		"texture": preload("res://assets/art/basket.png")},
 }
 
 const PENDING_COLOR := Color(1.0, 0.95, 0.75, 0.8)
@@ -61,6 +76,13 @@ var _pending_room: Room
 var _bar: Control
 var _summary: Label
 var _confirm: Button
+## Moving a piece already built: the node, where it was, and the press that
+## may start a drag.
+var _drag_node: Node2D
+var _drag_from := Vector2.ZERO
+var _press_node: Node2D
+var _press_pos := Vector2.ZERO
+var _press_time := 0.0
 
 
 func _ready() -> void:
@@ -108,8 +130,13 @@ func _build_bar(layer: CanvasLayer) -> void:
 	_bar.visible = false
 
 
+## True while buying (placing new pieces), not while moving one.
 func is_active() -> bool:
-	return _kind != ""
+	return _kind != "" and _drag_node == null
+
+
+func is_dragging() -> bool:
+	return _drag_node != null
 
 
 ## Starts placement mode for a kind, at a price each (paid on confirm).
@@ -147,6 +174,7 @@ func confirm() -> void:
 		print("Not enough gold - %d %s cost %dg" % [_pending.size(), _plural(), total])
 		return
 	print("Bought %d %s for %d gold" % [_pending.size(), _plural(), total])
+	Ledger.record_build(total)
 	var cells := _pending.duplicate()
 	_room = _pending_room
 	_clear_pending()
@@ -183,7 +211,14 @@ func _update_bar() -> void:
 	_confirm.disabled = n == 0 or Inventory.count("gold") < _price * n
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _press_node and _drag_node == null:
+		_press_time += delta
+		if _press_time >= DRAG_HOLD:
+			_start_drag(_press_node)
+	if _drag_node:
+		_process_drag()
+		return
 	if not is_active():
 		return
 	var main := get_tree().current_scene
@@ -223,7 +258,7 @@ func _can_afford_another() -> bool:
 
 
 func _draw() -> void:
-	if not is_active():
+	if not is_active() and _drag_node == null:
 		return
 	if _pending_room:
 		for cell in _pending:
@@ -239,6 +274,9 @@ func _draw() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _drag_node or _press_node or (not is_active() and _kind == ""):
+		if _drag_input(event):
+			return
 	if not is_active():
 		return
 	var click := event as InputEventMouseButton
@@ -366,12 +404,17 @@ func _working_spots() -> Array[Vector2]:
 	if spawner:
 		points.append(spawner.inside_position())
 	for counter in CustomerCounter.all(get_tree()):
+		if counter == _drag_node:
+			continue
 		points.append(counter.staff_position())
 		for i in CustomerCounter.QUEUE_LENGTH:
 			points.append(counter.spot_position(i))
 	for shelf in PotionDisplay.all(get_tree()):
-		points.append(shelf.stand_position())
+		if shelf != _drag_node:
+			points.append(shelf.stand_position())
 	for node in get_tree().get_nodes_in_group("stations"):
+		if node == _drag_node:
+			continue
 		points.append((node as Node2D).global_position + Worker.STATION_STAND_OFFSET)
 	return points
 
@@ -380,6 +423,8 @@ func _working_spots() -> Array[Vector2]:
 func _station_cells() -> Dictionary:
 	var cells := {}
 	for node in get_tree().get_nodes_in_group("stations"):
+		if node == _drag_node:
+			continue
 		var top_left := _room.cell_of((node as Node2D).global_position - Station.FOOTPRINT / 2.0 + Vector2.ONE)
 		for y in 2:
 			for x in 2:
@@ -395,6 +440,8 @@ func _can_place(cell: Vector2i) -> bool:
 			return false  # on another ghost
 	if _kind == "garden_plot":
 		return (_room as Garden).can_place_plot(cell)
+	if _kind == "harvest_basket":
+		return _can_place_basket(footprint)
 	var stations := _station_cells()
 	for c in footprint:
 		if not _room.is_buildable(c) or not _room.is_cell_open(c) or stations.has(c):
@@ -464,6 +511,8 @@ func _place_at(cell: Vector2i) -> void:
 			node = SHELF_SCENE.instantiate()
 		"customer_counter":
 			node = COUNTER_SCENE.instantiate()
+		"harvest_basket":
+			node = BASKET_SCENE.instantiate()
 	var parent: Node = _room.get_node_or_null("Counters") if _kind == "customer_counter" else _room
 	node.name = _unique_name(parent, NAMES[_kind])
 	parent.add_child(node)
@@ -486,3 +535,212 @@ func _refresh_grid_later(room: Room, cells: Rect2i) -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	room.refresh_area(cells)
+
+
+## A basket needs open garden cells: no plot, no other basket, not on the
+## player.
+func _can_place_basket(footprint: Array[Vector2i]) -> bool:
+	var garden := _room as Garden
+	if garden == null:
+		return false
+	var taken := {}
+	for crop in garden.plots():
+		taken[garden.cell_of(crop.global_position + Vector2(8, 8))] = true
+	for basket in HarvestBasket.all(get_tree()):
+		if basket == _drag_node:
+			continue
+		for c in _cells_of(basket):
+			taken[c] = true
+	for c in footprint:
+		if not garden.is_cell_open(c) or taken.has(c) or c.y < 1:
+			return false
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player and _drag_node == null and _footprint_rect(footprint[0]).grow(4.0).has_point(player.global_position):
+		return false
+	return true
+
+
+# --- Moving furniture ---------------------------------------------------------------
+
+## The placement kind of a built piece, or "" if it can't be moved.
+func _kind_of(node: Node) -> String:
+	if node is Station:
+		return (node as Station).config_key
+	if node is PotionDisplay:
+		return "display_shelf"
+	if node is CustomerCounter:
+		return "customer_counter"
+	if node is HarvestBasket:
+		return "harvest_basket"
+	return ""
+
+
+## Every piece that can be picked up.
+func _movables() -> Array[Node2D]:
+	var out: Array[Node2D] = []
+	for group in ["stations", "potion_display", "customer_counters", "harvest_baskets"]:
+		for node in get_tree().get_nodes_in_group(group):
+			if not node.is_queued_for_deletion() and _kind_of(node) != "":
+				out.append(node as Node2D)
+	return out
+
+
+## A piece's footprint (global rect), from its origin.
+func _rect_of(node: Node2D) -> Rect2:
+	var size := Vector2(_kinds[_kind_of(node)].size) * CELL
+	if node is Station:
+		return Rect2(node.global_position - size / 2.0, size)
+	return Rect2(node.global_position - Vector2(size.x / 2.0, size.y), size)
+
+
+func _cells_of(node: Node2D) -> Array[Vector2i]:
+	var rect := _rect_of(node)
+	var room := _room_of(node)
+	var out: Array[Vector2i] = []
+	if room == null:
+		return out
+	var top_left := room.cell_of(rect.position + Vector2.ONE)
+	var size: Vector2i = _kinds[_kind_of(node)].size
+	for y in size.y:
+		for x in size.x:
+			out.append(top_left + Vector2i(x, y))
+	return out
+
+
+func _room_of(node: Node) -> Room:
+	var n := node.get_parent()
+	while n and not n is Room:
+		n = n.get_parent()
+	return n as Room
+
+
+## The piece under a (global) point in the room the player is in: its
+## footprint, plus the art rising above it.
+func _movable_at(point: Vector2) -> Node2D:
+	var main := get_tree().current_scene
+	var here: Room = main.current_room() if main.has_method("current_room") else null
+	for node in _movables():
+		if _room_of(node) != here:
+			continue
+		var rect := _rect_of(node)
+		rect = rect.grow_individual(0, 14 if not node is Station else 4, 0, 0)
+		if rect.has_point(point):
+			return node
+	return null
+
+
+## Mouse handling for picking up / dropping furniture; true if used.
+func _drag_input(event: InputEvent) -> bool:
+	var click := event as InputEventMouseButton
+	if click:
+		var point := (make_input_local(click) as InputEventMouseButton).position
+		if click.button_index == MOUSE_BUTTON_LEFT and click.pressed and _drag_node == null:
+			var node := _movable_at(point)
+			if node == null:
+				return false
+			get_viewport().set_input_as_handled()
+			_press_node = node
+			_press_pos = point
+			_press_time = 0.0
+			return true
+		if click.button_index == MOUSE_BUTTON_LEFT and not click.pressed:
+			_press_node = null
+			if _drag_node:
+				get_viewport().set_input_as_handled()
+				_drop(point)
+				return true
+			return false
+		if click.button_index == MOUSE_BUTTON_RIGHT and click.pressed and _drag_node:
+			get_viewport().set_input_as_handled()
+			_end_drag(false)
+			return true
+		return false
+	var motion := event as InputEventMouseMotion
+	if motion and _press_node and _drag_node == null:
+		var point := (make_input_local(motion) as InputEventMouseMotion).position
+		if point.distance_to(_press_pos) >= DRAG_SLOP:
+			_start_drag(_press_node)
+		return false
+	if _drag_node and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_end_drag(false)
+		return true
+	return false
+
+
+## Picks a piece up (if it can be moved now).
+func _start_drag(node: Node2D) -> void:
+	_press_node = null
+	if not is_instance_valid(node) or _kind != "":
+		return
+	var kind := _kind_of(node)
+	if node is CustomerCounter and (node as CustomerCounter).queue_size() > 0:
+		print("Can't move %s - customers are lined up at it" % node.name)
+		return
+	if node is Station and (node as Station).is_busy():
+		print("Can't move %s while it's working" % node.name)
+		return
+	_drag_node = node
+	_drag_from = node.global_position
+	_kind = kind
+	_price = 0
+	_room = _room_of(node)
+	_ghost.texture = _kinds[kind].texture
+	node.modulate = Color(1, 1, 1, 0.35)
+	_set_solid(node, false)
+	_hint.visible = true
+	_hint.text = "Release to put the %s down   Right click / Esc: put it back" % _kinds[kind].label
+	print("Picked up %s" % node.name)
+
+
+func _process_drag() -> void:
+	if not is_instance_valid(_drag_node):
+		_end_drag(false)
+		return
+	_aim(get_global_mouse_position())
+
+
+## Lets go: moves the piece to the aimed cell if it fits there.
+func _drop(point: Vector2) -> void:
+	_aim(point)
+	_end_drag(_valid)
+
+
+func _end_drag(move: bool) -> void:
+	var node := _drag_node
+	var room := _room
+	_drag_node = null
+	_press_node = null
+	if is_instance_valid(node):
+		var old_cells := _cells_of(node)
+		if move:
+			node.global_position = _origin(_cell)
+			print("Moved %s to %s" % [node.name, room.to_local(node.global_position)])
+		else:
+			node.global_position = _drag_from
+			print("Put %s back" % node.name)
+		node.modulate = Color.WHITE
+		_set_solid(node, true)
+		if node is StaticBody2D and room:
+			var area := Rect2i(old_cells[0] - Vector2i(1, 2), _kinds[_kind_of(node)].size + Vector2i(2, 3))
+			_refresh_grid_later(room, area)
+			var new_cells := _cells_of(node)
+			_refresh_grid_later(room, Rect2i(new_cells[0] - Vector2i(1, 2), _kinds[_kind_of(node)].size + Vector2i(2, 3)))
+	_kind = ""
+	_ghost.visible = false
+	_hint.visible = false
+	queue_redraw()
+
+
+## Turns a solid piece's collider off while it's carried (so the walk grid
+## frees its old cells and it can be put back down near them).
+func _set_solid(node: Node2D, solid: bool) -> void:
+	var shape := node.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	if node is StaticBody2D and shape:
+		shape.set_deferred("disabled", not solid)
+		if not solid and _room:
+			var cells := _cells_of(node)
+			var size: Vector2i = _kinds[_kind_of(node)].size
+			for y in size.y:
+				for x in size.x:
+					_room.set_cell_solid(cells[0] + Vector2i(x, y), false)

@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://assets/art/display_table.png" id="2_table"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_table"]
-size = Vector2(50, 8)
+size = Vector2(52, 14)
 
 [node name="PotionDisplay" type="StaticBody2D"]
 collision_layer = 17
@@ -16,7 +16,7 @@ texture = ExtResource("2_table")
 centered = false
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2(0, -4)
+position = Vector2(0, -7)
 shape = SubResource("RectangleShape2D_table")
 
 [node name="Potions" type="Node2D" parent="."]
