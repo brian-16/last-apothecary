@@ -19,7 +19,7 @@ static func price_of(id: String) -> int:
 ## How many of an item there are to sell.
 static func sellable(tree: SceneTree, id: String) -> int:
 	if Inventory.is_potion(id):
-		return Inventory.count(id) + PotionDisplay.waiting.count(id)
+		return Inventory.count(id) + PotionDisplay.waiting_count(id)
 	return Inventory.count(id)
 
 
@@ -37,9 +37,7 @@ static func sell_one(tree: SceneTree, id: String) -> int:
 static func _take(tree: SceneTree, id: String) -> bool:
 	if not Inventory.is_potion(id):
 		return Inventory.remove_all({id: 1})
-	var waiting := PotionDisplay.waiting.find(id)
-	if waiting >= 0:
-		PotionDisplay.waiting.remove_at(waiting)
+	if PotionDisplay.take_waiting(id):
 		return true
 	var best: PotionDisplay = null
 	for shelf in PotionDisplay.all(tree):

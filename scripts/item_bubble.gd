@@ -12,9 +12,24 @@ const PAD := Vector2(3, 2)
 
 @onready var _icon: Sprite2D = $Icon
 
+## Gold star by the icon while the item is a Lucky Potion (set_sparkle).
+var _sparkle: AnimatedSprite2D
+
 
 func _ready() -> void:
 	visible = false
+
+
+## Shows or hides a twinkling gold star at the bubble's corner (a Lucky
+## Potion in hand).
+func set_sparkle(on: bool) -> void:
+	if on and _sparkle == null:
+		_sparkle = Lucky.sparkle(0.5)
+		_sparkle.z_index = 1
+		add_child(_sparkle)
+	if _sparkle:
+		_sparkle.visible = on
+		_sparkle.position = Vector2(-_body_size().x / 2.0, -TAIL - _body_size().y).round()
 
 
 ## Shows the bubble with this icon (count > 1 adds a "x2"-style tag).
@@ -28,6 +43,7 @@ func show_item(texture: Texture2D, count := 1) -> void:
 
 func hide_item() -> void:
 	visible = false
+	set_sparkle(false)
 
 
 func _body_size() -> Vector2:

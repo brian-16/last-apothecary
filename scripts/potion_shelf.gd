@@ -1,9 +1,10 @@
 extends HBoxContainer
-## HUD row listing each potion type in stock order: its icon and count,
-## e.g. [icon] 2 (names would not fit seven types). Built from
-## Inventory.potion_types.
+## HUD row listing each potion type in stock: its icon and count, e.g.
+## [icon] 2 (names would not fit seven types). Types with none in stock are
+## hidden. Built from Inventory.potion_types.
 
 var _labels: Dictionary = {}  # potion id -> Label
+var _icons: Dictionary = {}  # potion id -> TextureRect
 
 
 func _ready() -> void:
@@ -13,6 +14,7 @@ func _ready() -> void:
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(icon)
+		_icons[type.id] = icon
 		var label := Label.new()
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(label)
@@ -24,6 +26,7 @@ func _ready() -> void:
 func _refresh() -> void:
 	for type in Inventory.potion_types:
 		var label: Label = _labels[type.id]
-		label.text = str(Inventory.count(type.id))
-		# Dim the types that are out of stock.
-		label.modulate.a = 1.0 if Inventory.count(type.id) > 0 else 0.6
+		var n := Inventory.count(type.id)
+		label.text = str(n)
+		label.visible = n > 0
+		(_icons[type.id] as Control).visible = n > 0

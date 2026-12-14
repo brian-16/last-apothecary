@@ -1,6 +1,7 @@
 class_name CustomerSpawner
 extends Node2D
-## Spawns walk-in customers at the top of the sidewalk, each wearing a
+## Spawns walk-in customers at either end of the sidewalk (the top or the
+## bottom, at random), each wearing a
 ## random character look (CharacterLooks). The time between walk-ins falls
 ## steeply as the shop's Stars rise (current_interval): from
 ## customers.spawn_interval_one_star (20s) at 1 star along a curve to
@@ -11,7 +12,9 @@ extends Node2D
 ## manually (the scheduled day-end close carries no penalty, §4).
 ## Child markers give the customers' route: DoorFront (on the sidewalk,
 ## facing the door), Inside (just inside the door), Exit (off the bottom of
-## the sidewalk; foot traffic is one-way). Inside, customers line up at the
+## the sidewalk); the spawner itself sits off the top. A customer leaves by
+## the end opposite the one it came from, so foot traffic runs both ways
+## along the street (Customer.exit_point). Inside, customers line up at the
 ## store's CustomerCounters (claim_counter_spot).
 
 @export var customer_scene: PackedScene
@@ -77,8 +80,10 @@ func spawn_customer() -> Customer:
 	customer.spawner = self
 	customer.look = CharacterLooks.random_look()
 	customer.walked_out.connect(_on_walked_out)
+	var from_top := randf() < 0.5
+	customer.exit_point = exit_position() if from_top else global_position
 	customers_parent.add_child(customer)
-	customer.global_position = global_position
+	customer.global_position = global_position if from_top else exit_position()
 	return customer
 
 

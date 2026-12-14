@@ -5,9 +5,10 @@ extends BookTab
 ## the book and starts Placement for it: you place as many as you like and
 ## pay when you confirm. Clicking a seed selects it; under the list, - / +
 ## set how many to buy (1..seed_shop.max_buy), Buy pays for them all, and
-## the Auto-buy box keeps that seed topped up (SeedAutoBuy: below 10 it
-## buys back up to 20, while its herb is under the cap and 50g stay
-## spare). Seeds on auto-buy are marked with a star.
+## the Auto-buy box keeps that seed topped up (SeedAutoBuy: when it runs
+## out it buys back up to 20, while its herb is under the cap and 50g stay
+## spare); Auto All switches auto-buy on for every seed (or, when all are
+## on, off for all). Seeds on auto-buy are marked with a star.
 
 ## Placement kind, label, icon.
 const STATIONS := [
@@ -28,6 +29,7 @@ var _amount := 0
 var _amount_label: Label
 var _buy_button: Button
 var _auto: CheckBox
+var _auto_all: Button
 
 
 func title() -> String:
@@ -72,7 +74,14 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 	_auto.add_theme_font_size_override("font_size", 10)
 	_auto.add_theme_constant_override("h_separation", 3)
 	_auto.toggled.connect(_on_auto_toggled)
-	right.add_child(_auto)
+	var auto_row := HBoxContainer.new()
+	auto_row.add_theme_constant_override("separation", 2)
+	auto_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	auto_row.add_child(_auto)
+	_auto_all = UiKit.button("Auto All", Vector2(48, 16))
+	_auto_all.pressed.connect(_toggle_auto_all)
+	auto_row.add_child(_auto_all)
+	right.add_child(auto_row)
 	_message = hint("")
 	_message.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_message.clip_text = true
@@ -130,9 +139,11 @@ func refresh() -> void:
 	_buy_button.text = "Buy %dg" % cost
 	_buy_button.disabled = gold < cost
 	_auto.set_pressed_no_signal(SeedAutoBuy.is_on(selected.id))
-	_auto.text = "Auto-buy below %d (to %d)" % [SeedAutoBuy.threshold(), SeedAutoBuy.restock_to()]
-	_auto.tooltip_text = "Tops this seed up to %d when you have fewer than %d,\nwhile its herb is under %d and you keep %dg spare" % [
-		SeedAutoBuy.restock_to(), SeedAutoBuy.threshold(), Inventory.herb_cap(), SeedAutoBuy.gold_reserve()]
+	_auto.text = "Auto-buy"
+	_auto.tooltip_text = SeedAutoBuy.describe()
+	_auto_all.text = "All Off" if _all_auto() else "Auto All"
+	_auto_all.tooltip_text = "Auto-buy every seed\n\n" + SeedAutoBuy.describe() if not _all_auto() \
+			else "Turn auto-buy off\nfor every seed"
 
 
 func _tint(r: ColorRect, affordable: bool) -> void:
@@ -181,11 +192,30 @@ func _buy_selected() -> void:
 	_say("Bought %d %s (have %d)" % [_amount, type.name, Inventory.count(type.id)])
 
 
+func _all_auto() -> bool:
+	for type in Inventory.seed_types:
+		if not SeedAutoBuy.is_on(type.id):
+			return false
+	return not Inventory.seed_types.is_empty()
+
+
+## Auto All: auto-buy on for every seed, or off for all when all are on.
+func _toggle_auto_all() -> void:
+	var on := not _all_auto()
+	for type in Inventory.seed_types:
+		SeedAutoBuy.set_auto(type.id, on)
+	if on:
+		for type in Inventory.seed_types:
+			SeedAutoBuy.restock(type.id)  # any already out: buy now
+	_say("Auto-buy %s for all seeds" % ("on" if on else "off"))
+	refresh()
+
+
 func _on_auto_toggled(on: bool) -> void:
 	var type: Dictionary = Inventory.seed_types[_selected]
 	SeedAutoBuy.set_auto(type.id, on)
 	if on:
-		_say("Auto-buy on: %s (below %d, to %d)" % [type.name, SeedAutoBuy.threshold(), SeedAutoBuy.restock_to()])
+		_say("Auto-buy on: %s (at 0, to %d)" % [type.name, SeedAutoBuy.restock_to()])
 		SeedAutoBuy.restock(type.id)  # low already: top up now
 	else:
 		_say("Auto-buy off for %s" % type.name)

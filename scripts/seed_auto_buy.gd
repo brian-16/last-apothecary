@@ -5,7 +5,8 @@ extends Node
 ## these hold:
 ##  - the herb the seed grows is below its cap (Inventory.herb_cap), so a
 ##    full herb's seeds aren't bought;
-##  - the seed count is below seed_shop.auto_buy_threshold (10);
+##  - the seed count is below seed_shop.auto_buy_threshold (1: it has run
+##    out);
 ##  - there's gold to spare above seed_shop.auto_buy_gold_reserve (50g).
 ## It then buys up to seed_shop.auto_buy_restock_to (20) of that seed, as
 ## many as the gold above the reserve allows. Purchases count as seed
@@ -33,7 +34,14 @@ static func set_auto(seed_id: String, on: bool) -> void:
 
 
 static func threshold() -> int:
-	return int(Config.get_value("seed_shop.auto_buy_threshold", 10))
+	return int(Config.get_value("seed_shop.auto_buy_threshold", 1))
+
+
+## The rules in short lines, for tooltips.
+static func describe() -> String:
+	var when := "When you run out" if threshold() <= 1 else "Below %d" % threshold()
+	return "%s, buys up to %d\nSkips it while its herb is full\nAlways keeps %dg spare" % [
+		when, restock_to(), gold_reserve()]
 
 
 static func restock_to() -> int:

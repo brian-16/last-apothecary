@@ -27,7 +27,8 @@
 					0.75,
 					0.95,
 					0.25
-				]
+				],
+				"brew_speed_multiplier": 1.75
 			},
 			{
 				"id": "lucky",
@@ -39,7 +40,8 @@
 					0.55,
 					1.0,
 					0.6
-				]
+				],
+				"brew_speed_multiplier": 1.0
 			}
 		],
 		"serve_time": 1.0,
@@ -74,7 +76,8 @@
 			"gold": 60,
 			"mint_seed": 2,
 			"bloom_seed": 1
-		}
+		},
+		"plant_stop_fraction": 0.75
 	},
 	"hiring": {
 		"cost": 50,
@@ -124,12 +127,20 @@
 	"seed_shop": {
 		"max_buy": 20,
 		"auto_buy_limit": 5,
-		"auto_buy_threshold": 10,
+		"auto_buy_threshold": 1,
 		"auto_buy_restock_to": 20,
 		"auto_buy_gold_reserve": 50
 	},
 	"merchant": {
 		"herb_price": 5,
 		"potion_share": 0.6
+	},
+	"lucky": {
+		"tip_chance": 0.5,
+		"tip_min": 5,
+		"tip_max": 10,
+		"brew_chance": 0.35,
+		"lucky_potion_share": 0.5,
+		"potion_price_multiplier": 1.75
 	}
 }

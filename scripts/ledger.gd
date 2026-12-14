@@ -18,6 +18,13 @@ static var merchant := 0
 ## Customers who left unserved today (gave up waiting, or at a door the
 ## player closed): with sale_count, the day's Customer Satisfaction.
 static var walkouts := 0
+## Tips Lucky workers got serving customers (gold, and how many).
+static var tips := 0
+static var tip_count := 0
+## Lucky Potions sold today, and the extra gold their bonus price brought
+## (already part of sales).
+static var lucky_sales := 0
+static var lucky_bonus := 0
 
 
 static func reset() -> void:
@@ -31,6 +38,10 @@ static func reset() -> void:
 	refunds = 0
 	merchant = 0
 	walkouts = 0
+	tips = 0
+	tip_count = 0
+	lucky_sales = 0
+	lucky_bonus = 0
 
 
 static func record_walkout() -> void:
@@ -43,9 +54,23 @@ static func satisfaction() -> float:
 	return float(sale_count) / total if total > 0 else -1.0
 
 
-static func record_sale(amount: int) -> void:
+## A sale of amount gold; lucky if it was a Lucky Potion, whose bonus is
+## the part of amount above the regular price.
+static func record_sale(amount: int, lucky := false, bonus := 0) -> void:
 	sales += amount
 	sale_count += 1
+	if lucky:
+		lucky_sales += 1
+		lucky_bonus += bonus
+
+
+static func regular_sales() -> int:
+	return sale_count - lucky_sales
+
+
+static func record_tip(amount: int) -> void:
+	tips += amount
+	tip_count += 1
 
 
 static func record_build(amount: int) -> void:
@@ -80,4 +105,4 @@ static func spent() -> int:
 
 
 static func net() -> int:
-	return sales + merchant + refunds - spent() - wages
+	return sales + tips + merchant + refunds - spent() - wages

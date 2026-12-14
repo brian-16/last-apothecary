@@ -14,12 +14,19 @@ extends Node
 ## Each herb type is capped at inventory.herb_cap (herb_cap()): adding past
 ## it keeps the count at the cap (Gardeners stop harvesting and planting a
 ## herb that's at its cap, and auto-buy stops buying its seed).
+##
+## Lucky potions (made now and then by a Lucky Brewer) are a potion id with
+## LUCKY_PREFIX, e.g. "lucky:healing_draught". They are counted, added and
+## removed as their base type (count("healing_draught") includes them);
+## only the display tables, the workers carrying them and the sale keep the
+## prefix (it raises the price: lucky.potion_price_multiplier).
 
 signal changed(item: String, count: int)
 
 const HERB := "herb"
 const POTION := "potion"
 const SEED := "seed"
+const LUCKY_PREFIX := "lucky:"
 
 ## Category name -> [{id, name, ...}] from config, in display order.
 var categories: Dictionary = {}
@@ -48,6 +55,7 @@ func is_category(item: String) -> bool:
 
 
 func count(item: String) -> int:
+	item = base_id(item)
 	if is_category(item):
 		var total := 0
 		for type: Dictionary in categories[item]:
@@ -58,6 +66,7 @@ func count(item: String) -> int:
 
 ## Adds amount of item; a category adds that many random types.
 func add(item: String, amount := 1) -> void:
+	item = base_id(item)
 	if is_category(item):
 		for i in amount:
 			var id := random_type(item)
@@ -92,7 +101,22 @@ func roll_outputs(outputs: Dictionary) -> Dictionary:
 	return rolled
 
 
+## A potion id without its Lucky mark.
+func base_id(id: String) -> String:
+	return id.trim_prefix(LUCKY_PREFIX)
+
+
+func is_lucky(id: String) -> bool:
+	return id.begins_with(LUCKY_PREFIX)
+
+
+## The Lucky version of a potion id.
+func lucky_of(id: String) -> String:
+	return LUCKY_PREFIX + base_id(id)
+
+
 func is_potion(id: String) -> bool:
+	id = base_id(id)
 	for type: Dictionary in potion_types:
 		if type.id == id:
 			return true
@@ -137,7 +161,7 @@ func remove_all(costs: Dictionary) -> bool:
 		return false
 	for item: String in costs:
 		for i in int(costs[item]):
-			_remove_one(_most_plentiful(item) if is_category(item) else item)
+			_remove_one(_most_plentiful(item) if is_category(item) else base_id(item))
 	return true
 
 
@@ -151,6 +175,8 @@ func first_missing(costs: Dictionary) -> String:
 
 ## Display name: a type's configured name, else the item id capitalized.
 func display_name(item: String) -> String:
+	if is_lucky(item):
+		return "Lucky " + display_name(base_id(item))
 	for types: Array in categories.values():
 		for type: Dictionary in types:
 			if type.id == item:
@@ -160,6 +186,7 @@ func display_name(item: String) -> String:
 
 ## The config entry for a type id, or {} if it isn't one.
 func type_info(id: String) -> Dictionary:
+	id = base_id(id)
 	for types: Array in categories.values():
 		for type: Dictionary in types:
 			if type.id == id:

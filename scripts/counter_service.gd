@@ -8,7 +8,10 @@ extends Node
 ## customers.serve_range of a customer at the front of a line sells them a
 ## potion from the nearest stocked shelf.
 ## A sale earns the potion's "price" from data/recipes.json (or
-## customers.potion_price) x the customer's price multiplier.
+## customers.potion_price) x the customer's price multiplier; a Lucky
+## Potion sells for lucky.potion_price_multiplier times that. A Lucky
+## worker who makes the sale may also get a tip (Lucky.roll_tip), floating
+## up as "+7 Tip" over the customer. Both are tracked in the Ledger.
 
 ## Parent node holding the Customer instances.
 @export var customers_parent: Node
@@ -46,18 +49,32 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Sells a customer the given potion (taken from a shelf by whoever is
 ## serving); returns false (and sells nothing) if the customer isn't
 ## waiting at the front of a line or there's no potion.
-func sell(customer: Customer, seller: String, potion: String) -> bool:
+## worker is the Worker making the sale (null: the player), for its tip.
+func sell(customer: Customer, seller: String, potion: String, worker: Node = null) -> bool:
 	if customer == null or not customer.is_waiting_at_counter() or potion == "":
 		return false
 	var base := int(Inventory.type_info(potion).get("price", _potion_price))
 	var price := roundi(base * customer.price_multiplier)
+	var bonus := 0
+	if Inventory.is_lucky(potion):
+		var lucky_price := roundi(base * customer.price_multiplier * Lucky.price_multiplier())
+		bonus = lucky_price - price
+		price = lucky_price
 	Inventory.add("gold", price)
-	print("%s sold%s! +%d gold" % [Inventory.display_name(potion),
-		" by the %s" % seller if seller != "" else "", price])
+	print("%s sold%s! +%d gold%s" % [Inventory.display_name(potion),
+		" by the %s" % seller if seller != "" else "", price,
+		" (+%d lucky bonus)" % bonus if bonus > 0 else ""])
 	Rating.record_sale()
-	Ledger.record_sale(price)
+	Ledger.record_sale(price, Inventory.is_lucky(potion), bonus)
 	customer.serve()
 	CoinPop.spawn(customer, price)
+	var tip := Lucky.roll_tip(worker)
+	if tip > 0:
+		Inventory.add("gold", tip)
+		Ledger.record_tip(tip)
+		print("The Lucky %s got a tip! +%d gold" % [seller, tip])
+		Lucky.float_text(customer.get_parent(), customer.head_position() + Vector2(0, -22), "+%d Tip" % tip,
+			Color(0.55, 1.0, 0.6), 0.35)
 	return true
 
 

@@ -148,8 +148,20 @@ static func apply_global_theme() -> void:
 	theme.set_stylebox("panel", "PanelContainer", panel("panel_window"))
 	theme.set_stylebox("panel", "Panel", panel("panel_window"))
 	theme.set_stylebox("panel", "PopupPanel", panel("panel_window"))
-	theme.set_stylebox("panel", "TooltipPanel", box("tooltip", Vector4i(4, 4, 4, 4), Vector4(4, 2, 4, 2)))
-	theme.set_color("font_color", "TooltipLabel", INK)
+	# Tooltips: dark wood with cream text, roomy padding, so they read
+	# clearly over the parchment book.
+	var tip := StyleBoxFlat.new()
+	tip.bg_color = Color(0.17, 0.11, 0.07, 0.96)
+	tip.border_color = Color(0.78, 0.6, 0.32)
+	tip.set_border_width_all(1)
+	tip.set_content_margin_all(5)
+	tip.content_margin_top = 3
+	tip.content_margin_bottom = 4
+	theme.set_stylebox("panel", "TooltipPanel", tip)
+	theme.set_color("font_color", "TooltipLabel", BUTTON_TEXT)
+	theme.set_color("font_shadow_color", "TooltipLabel", Color.TRANSPARENT)
+	theme.set_font_size("font_size", "TooltipLabel", 10)
+	theme.set_constant("line_spacing", "TooltipLabel", 2)
 	# Sliders: wooden track, filled groove, knob.
 	theme.set_stylebox("slider", "HSlider", box("slider_track", Vector4i(4, 2, 4, 2), Vector4(0, 3, 0, 3)))
 	theme.set_stylebox("grabber_area", "HSlider", box("slider_fill", Vector4i(4, 2, 4, 2), Vector4(0, 3, 0, 3)))

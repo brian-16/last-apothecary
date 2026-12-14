@@ -1,14 +1,15 @@
 class_name EndOfDayPanel
 extends CanvasLayer
 ## The End of Day summary, shown when Evening starts (DayCycle): money made
-## from sales, money spent on building and seeds (and hiring), wages paid
+## from sales (split into regular and Lucky Potions, with the Lucky
+## Potions' bonus) and tips Lucky workers got, money spent on building and seeds (and hiring), wages paid
 ## and the net profit, from the Ledger; then Customer Satisfaction: the
 ## share of today's customers who were served (served vs walked out) and
 ## the shop's star rating out of 5. The game keeps running; Close (or
 ## the next morning) hides it. Updates live while open, so late sales in the
 ## evening still count.
 
-const WINDOW := Rect2(130, 58, 220, 0)  # height fits the content
+const WINDOW := Rect2(130, 24, 220, 0)  # height fits the content
 
 var _day_label: Label
 var _rows: Dictionary = {}  # key -> value Label
@@ -57,6 +58,9 @@ func _build() -> void:
 	list.add_theme_constant_override("separation", 2)
 	body.add_child(list)
 	_add_row(list, "sales", "Money Made (Sales)")
+	_add_row(list, "sold", "  Regular / Lucky Sold")
+	_add_row(list, "lucky_bonus", "  Lucky Potion Bonus")
+	_add_row(list, "tips", "Tips (Lucky Servers)")
 	_add_row(list, "spent", "Money Spent (Build/Seeds)")
 	_hire_row = _add_row(list, "hire", "Money Spent (Hiring)")
 	_merchant_row = _add_row(list, "merchant", "Sold to Merchant")
@@ -104,6 +108,11 @@ func refresh() -> void:
 	_day_label.text = "End of Day %d" % _day
 	(_rows.sales as Label).text = "+%dg (%d sold)" % [Ledger.sales, Ledger.sale_count]
 	(_rows.sales as Label).add_theme_color_override("font_color", UiKit.GOOD)
+	(_rows.sold as Label).text = "%d / %d" % [Ledger.regular_sales(), Ledger.lucky_sales]
+	(_rows.lucky_bonus as Label).text = "+%dg" % Ledger.lucky_bonus
+	(_rows.lucky_bonus as Label).add_theme_color_override("font_color", UiKit.GOOD)
+	(_rows.tips as Label).text = "+%dg (%d)" % [Ledger.tips, Ledger.tip_count]
+	(_rows.tips as Label).add_theme_color_override("font_color", UiKit.GOOD)
 	(_rows.spent as Label).text = "-%dg" % (Ledger.build_spent + Ledger.seed_spent)
 	(_rows.spent as Label).add_theme_color_override("font_color", UiKit.BAD)
 	_hire_row.visible = Ledger.hire_spent > 0

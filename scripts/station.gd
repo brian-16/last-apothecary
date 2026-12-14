@@ -24,6 +24,11 @@ extends Area2D
 ## duration. If the occupant is off the station for longer than
 ## stations.leave_grace seconds, the job is cancelled and its inputs are
 ## lost (no refund). One body per station, one station per body.
+##
+## Traits: a Fast worker runs jobs brew_speed_multiplier times as fast
+## (Worker.brew_speed); a Lucky one sometimes doubles the batch or turns a
+## potion Lucky (Lucky.roll_brew), with a floating "x2!" / "Lucky!" over the
+## station.
 
 signal job_started
 signal job_completed
@@ -147,6 +152,9 @@ func start_recipe(recipe: Dictionary, occupant: Node2D) -> bool:
 		return false
 	_recipe = recipe
 	_job_time = float(recipe.get("job_time", 5.0))
+	var speed := float(occupant.get("brew_speed")) if occupant is Worker else 1.0
+	if speed > 0.0:
+		_job_time /= speed
 	_start(occupant)
 	return true
 
@@ -254,7 +262,7 @@ func _demand_score(recipe: Dictionary) -> float:
 		var have := Inventory.count(id)
 		return (1000.0 if have == 0 else 0.0) - have * 10.0 + price / 100.0
 	var shelves := PotionDisplay.all(get_tree())
-	var stock := PotionDisplay.waiting.count(id)
+	var stock := PotionDisplay.waiting_count(id)
 	var room := shelves.is_empty()  # with no tables, potions go to the Inventory
 	for shelf in shelves:
 		stock += shelf.count_of(id)
@@ -297,8 +305,8 @@ func _start(occupant: Node2D) -> void:
 	_bar.visible = true
 	_update_bar()
 	_show_crafting(_recipe)
-	print("%s Started: %s%s" % [job_name, _recipe.get("name", "?"),
-		" (by the %s)" % occupant.get("assignment_name") if occupant is Worker else ""])
+	print("%s Started: %s%s (%.1fs)" % [job_name, _recipe.get("name", "?"),
+		" (by the %s)" % occupant.get("assignment_name") if occupant is Worker else "", _job_time])
 	job_started.emit()
 
 
@@ -307,6 +315,15 @@ func _start(occupant: Node2D) -> void:
 ## a brew the player ran go straight onto the emptiest shelf.
 func _complete() -> void:
 	var made := Inventory.roll_outputs(_recipe.get("outputs", {}))
+	var luck := Lucky.roll_brew(_occupant, made)
+	made = luck.made
+	match luck.luck:
+		"double":
+			print("Lucky %s: double batch!" % job_name.to_lower())
+			Lucky.float_text(get_parent(), global_position + Vector2(0, -26), "x2!")
+		"lucky_potion":
+			print("Lucky %s: a Lucky Potion!" % job_name.to_lower())
+			Lucky.float_text(get_parent(), global_position + Vector2(0, -26), "Lucky!")
 	var names: PackedStringArray = []
 	for item: String in made:
 		names.append("%d %s" % [made[item], Inventory.display_name(item)])

@@ -73,7 +73,7 @@ offset_right = -4.0
 offset_bottom = 15.0
 grow_horizontal = 0
 mouse_filter = 2
-text = "Gold: 0 | Mint: 0 Root: 0 Bloom: 0 | Seeds: 0"
+text = "Gold: 0 | Seeds: 0"
 horizontal_alignment = 2
 script = ExtResource("7_inventory_label")
 

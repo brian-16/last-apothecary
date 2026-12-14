@@ -1,10 +1,11 @@
 class_name Customer
 extends CharacterBody2D
-## Walk-in customer. Walks down the sidewalk to the door. If it's open,
+## Walk-in customer. Walks along the sidewalk (from either end) to the door. If it's open,
 ## goes in and stands at the counter. If it's closed, shows an annoyed "!"
 ## and waits customers.closed_door_wait seconds: if the door reopens in
 ## that time it goes in at the reopen price multiplier (design doc §4),
-## otherwise it walks off down the sidewalk and frees itself. At the counter
+## otherwise it walks on along the sidewalk (out the far end, exit_point)
+## and frees itself. At the counter
 ## it waits base_patience x (0.5 + stars/10) seconds (design doc §5) to be
 ## served, showing the "!" bubble when nearly out of patience, then leaves.
 
@@ -39,6 +40,9 @@ var price_multiplier := 1.0
 var counter: CustomerCounter
 ## Bought a potion and is on the way out (can still be hired: Hiring).
 var satisfied := false
+## The end of the sidewalk it leaves by (global; set by the spawner: the
+## end opposite the one it came from).
+var exit_point := Vector2.ZERO
 
 var _speed: float
 var _wait_time: float
@@ -70,6 +74,8 @@ func _ready() -> void:
 	_bubble.position.y -= CharacterLooks.head_raise(look)
 	_room = spawner.get_parent() as Room
 	_path = [spawner.door_front_position()]
+	if exit_point == Vector2.ZERO:
+		exit_point = spawner.exit_position()
 
 
 func _physics_process(delta: float) -> void:
@@ -226,7 +232,7 @@ func _leave_from_counter() -> void:
 	spawner.release_counter_spot(self)
 	counter = null
 	_path = _route(spawner.inside_position())
-	_path.append_array([spawner.door_front_position(), spawner.exit_position()])
+	_path.append_array([spawner.door_front_position(), exit_point])
 	state = State.LEAVE
 
 
@@ -282,7 +288,7 @@ func _start_waiting() -> void:
 
 func _leave() -> void:
 	_bubble.visible = false
-	_path = [spawner.exit_position()]
+	_path = [exit_point]
 	state = State.LEAVE
 	print("Customer left (door closed)")
 	walked_out.emit(self, "door_closed")

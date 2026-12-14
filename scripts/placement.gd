@@ -92,6 +92,7 @@ var _pending_room: Room
 var _flip := false
 var _bar: Control
 var _summary: Label
+var _totals: Label
 var _confirm: Button
 ## Moving a piece already built: the node, where it was, and the press that
 ## may start a drag.
@@ -116,7 +117,7 @@ func _ready() -> void:
 	layer.layer = 6
 	add_child(layer)
 	_hint = Label.new()
-	_hint.position = Vector2(0, 222)
+	_hint.position = Vector2(0, 212)
 	_hint.size = Vector2(480, 14)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -125,21 +126,28 @@ func _ready() -> void:
 	_build_bar(layer)
 
 
-## The confirm bar: "Garden Plot x3 - 60g" with Confirm / Cancel buttons.
+## The confirm bar: "Garden Plot x3" over "Total: 60g | Remaining: 140g"
+## (gold left after paying), with Confirm / Cancel buttons.
 func _build_bar(layer: CanvasLayer) -> void:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.box("panel_window", Vector4i(8, 8, 8, 8), Vector4(8, 5, 8, 5)))
-	panel.position = Vector2(100, 238)
-	panel.custom_minimum_size = Vector2(280, 28)
-	panel.size = Vector2(280, 28)
+	panel.position = Vector2(90, 228)
+	panel.custom_minimum_size = Vector2(300, 38)
+	panel.size = Vector2(300, 38)
 	layer.add_child(panel)
 	var box := HBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", 0)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(text)
 	_summary = UiKit.label("")
-	_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_summary.clip_text = true
-	box.add_child(_summary)
+	text.add_child(_summary)
+	_totals = UiKit.label("")
+	_totals.clip_text = true
+	text.add_child(_totals)
 	_confirm = UiKit.button("Confirm", Vector2(50, 16))
 	_confirm.pressed.connect(confirm)
 	box.add_child(_confirm)
@@ -231,7 +239,11 @@ func _plural() -> String:
 
 func _update_bar() -> void:
 	var n := _pending.size()
-	_summary.text = "%s x%d - %dg  (gold %d)" % [_kinds[_kind].label, n, _price * n, Inventory.count("gold")]
+	var total := _price * n
+	var left := Inventory.count("gold") - total
+	_summary.text = "%s x%d (%dg each)" % [_kinds[_kind].label, n, _price]
+	_totals.text = "Total: %dg | Remaining: %dg" % [total, left]
+	_totals.add_theme_color_override("font_color", UiKit.GOOD if left >= 0 else UiKit.BAD)
 	_confirm.disabled = n == 0 or Inventory.count("gold") < _price * n
 
 

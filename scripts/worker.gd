@@ -60,13 +60,21 @@ extends CharacterBody2D
 ## them. In a room they follow Room.route() paths over its walk grid (round
 ## the furniture and the terrace walls, up the garden stairs) and collide
 ## with walls and furniture; if one ever gets stuck it hops to its next
-## waypoint. Traits come from data/config.json "worker.traits".
+## waypoint. Traits come from data/config.json "worker.traits": Fast walks
+## faster and runs station jobs brew_speed_multiplier times as fast; Lucky
+## carries more herbs per trip, may get a tip when it serves and may brew a
+## double batch or a Lucky Potion (Lucky).
+## Idle store workers stroll the store floor (ROAM) instead of standing
+## still: a Brewer / Fuser whose station has nothing it can make for
+## STATION_IDLE_ROAM seconds, or a Server with nobody to serve now and then.
+## A roaming Brewer / Fuser heads back as soon as its station can start
+## something; a roaming Server serves at once and drifts back on call.
 
 enum Assignment { GARDEN, BREWER, FUSER, SERVER }
 enum State {
 	IDLE, WANDER, WALK_TO_PLOT, PLANT, HARVEST, WALK_TO_BASKET, DEPOSIT,
 	TRAVEL, CHANGING_ROOM, AT_STATION, ON_CALL, TAKE_POTION, SERVING,
-	STOCK_SHELF, WAIT_BASKET, WAIT_SHELF, HARVESTED, REPLANT,
+	STOCK_SHELF, WAIT_BASKET, WAIT_SHELF, HARVESTED, REPLANT, ROAM,
 }
 enum Job { NONE, PLANT, HARVEST }
 
@@ -90,6 +98,12 @@ const HELP_RANGE := 64.0
 ## Seconds a Gardener holds up the herb it just picked (its bubble) before
 ## pulling a seed to replant the bed.
 const HARVESTED_SHOW_TIME := 0.6
+## Seconds a Brewer / Fuser stands at a station with nothing to make before
+## strolling about the store.
+const STATION_IDLE_ROAM := 4.0
+## Chance a Server with nobody to serve strolls the store instead of
+## moving to another counter.
+const SERVER_ROAM_CHANCE := 0.5
 
 ## Plot -> Worker heading to / working it, and Customer -> Worker serving
 ## them, shared by all workers so they spread out.
@@ -108,6 +122,8 @@ var state: State = State.IDLE
 var trait_name := ""
 ## Station this body is running a job at (one station per body), or null.
 var occupied_station: Station = null
+## Station jobs run this many times as fast (Fast trait).
+var brew_speed := 1.0
 var assignment_name: String:
 	get:
 		return ASSIGNMENT_NAMES[assignment]
@@ -144,6 +160,9 @@ var _facing := "down"
 var _call_facing := "right"  # towards the counter it waits on call by
 var _garden: Room
 var _store: Room
+var _idle_for := 0.0  # seconds its station has had nothing to make
+var _roam_stops := 0  # stops left before a roaming Server goes back on call
+var _roam_check := 0.0
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _label: Label = $AssignmentLabel
@@ -331,6 +350,7 @@ func _apply_trait() -> void:
 	trait_name = t.get("name", trait_id)
 	_speed *= float(t.get("speed_multiplier", 1.0))
 	_herbs_per_trip = int(t.get("herbs_per_trip", _herbs_per_trip))
+	brew_speed = float(t.get("brew_speed_multiplier", 1.0))
 
 
 func _update_label() -> void:
@@ -483,6 +503,8 @@ func _physics_process(delta: float) -> void:
 				_work_station(delta)
 		State.ON_CALL:
 			_on_call(delta)
+		State.ROAM:
+			_roam(delta)
 		State.TAKE_POTION:
 			_wait_left -= delta
 			if not _customer_in_line():
@@ -738,6 +760,8 @@ func _seed_to_plant() -> String:
 		var growing := int(planted.get(herb, 0))
 		if Inventory.count(herb) + _herbs_incoming(herb) + growing >= Inventory.herb_cap():
 			continue  # enough of it in stock and in the beds already
+		if Inventory.count(herb) >= plant_stop_level():
+			continue  # 3/4 full: let stock drop before sowing more
 		var supply := growing + Inventory.count(herb)
 		var need := int(demand.get(herb, 0))
 		var wanted := need > 0 and supply < DEMAND_CAP * need
@@ -748,6 +772,13 @@ func _seed_to_plant() -> String:
 			best_wanted = wanted
 			best_score = score
 	return best
+
+
+## Gardeners sow no more of a herb while its stock is at least this much
+## (inventory.plant_stop_fraction of the cap: 38 of 50).
+static func plant_stop_level() -> int:
+	var fraction := float(Config.get_value("inventory.plant_stop_fraction", 0.75))
+	return ceili(Inventory.herb_cap() * fraction)
 
 
 ## Herb id -> beds growing it or reserved for it.
@@ -827,14 +858,20 @@ func _work_station(delta: float) -> void:
 			_resume()
 		return
 	if occupied_station != null or _station.is_busy():
+		_idle_for = 0.0
 		return
 	_wait_left -= delta
 	if _wait_left > 0.0:
 		return
 	_wait_left = _station_retry_time
 	var recipe := _station.next_recipe()
-	if not recipe.is_empty():
-		_station.start_recipe(recipe, self)
+	if not recipe.is_empty() and _station.start_recipe(recipe, self):
+		_idle_for = 0.0
+		return
+	_idle_for += _station_retry_time
+	if _idle_for >= STATION_IDLE_ROAM and get_parent() == _store:
+		print("%s has nothing to make - strolling about" % _who())
+		_start_roam()
 
 
 func _leave_station() -> void:
@@ -901,7 +938,9 @@ func _show_carried() -> void:
 	if _potions.is_empty():
 		_bubble.clear()
 		return
+	_potions.sort_custom(func(a: String, b: String) -> bool: return Inventory.is_lucky(a) and not Inventory.is_lucky(b))
 	_bubble.show_carried("potion", _icon_of(_potions[0]), _potions.size())
+	_bubble.set_sparkle(Inventory.is_lucky(_potions[0]))
 
 
 ## Gardener action bubbles (ActionBubble): the seed while planting, a
@@ -936,6 +975,8 @@ func status() -> String:
 	match state:
 		State.IDLE, State.WANDER:
 			return "Idle"
+		State.ROAM:
+			return "Idle - strolling"
 		State.WALK_TO_PLOT:
 			return "Going to %s" % ("harvest" if _job == Job.HARVEST else "plant")
 		State.PLANT:
@@ -1006,9 +1047,73 @@ func _on_call(delta: float) -> void:
 	_wait_left -= delta
 	if _wait_left <= 0.0:
 		if assignment == Assignment.SERVER:
-			_go_on_call()
+			if get_parent() == _store and randf() < SERVER_ROAM_CHANCE:
+				_start_roam()
+			else:
+				_go_on_call()
 		else:
 			_resume()  # a Brewer/Fuser with no station: look again
+
+
+## Strolls to a random spot on the store floor (nothing to do).
+func _start_roam() -> void:
+	_idle_for = 0.0
+	_roam_stops = randi_range(1, 3)
+	_roam_check = 0.0
+	_path = _route(_store_point())
+	_wait_left = _idle_time * randf_range(0.5, 1.5)
+	_stuck_time = 0.0
+	velocity = Vector2.ZERO
+	state = State.ROAM
+	_update_action_bubble()
+
+
+## Roaming: walk to a spot, linger, pick another. Ends when there's work: a
+## customer to serve (help-serve rules), the station can start a recipe
+## (Brewer / Fuser), or after a few stops (Server: back on call).
+func _roam(delta: float) -> void:
+	if _try_help_serve():
+		return
+	_roam_check -= delta
+	if _roam_check <= 0.0:
+		_roam_check = 0.5
+		if _station_has_work():
+			print("%s heads back to its %s" % [_who(), _station.name])
+			_resume()
+			return
+	if not _follow_path():
+		return
+	_wait_left -= delta
+	if _wait_left > 0.0:
+		return
+	_roam_stops -= 1
+	if assignment == Assignment.SERVER and _roam_stops <= 0:
+		_go_on_call()
+		return
+	if assignment == Assignment.BREWER or assignment == Assignment.FUSER:
+		if not is_instance_valid(_station) or _station.is_queued_for_deletion():
+			_resume()
+			return
+	_path = _route(_store_point())
+	_wait_left = _idle_time * randf_range(0.5, 1.5)
+
+
+## A roaming Brewer / Fuser's station could start a recipe now.
+func _station_has_work() -> bool:
+	if assignment != Assignment.BREWER and assignment != Assignment.FUSER:
+		return false
+	if not is_instance_valid(_station) or _station.is_queued_for_deletion() or _station.is_busy():
+		return false
+	return not _station.next_recipe().is_empty()
+
+
+## A random open spot on the store floor (Room.build_rects).
+func _store_point() -> Vector2:
+	if _store == null or _store.build_rects.is_empty():
+		return global_position
+	var cells: Rect2i = _store.build_rects.pick_random()
+	var area := Rect2(_store.cell_position(cells.position), Vector2(cells.size) * Room.CELL)
+	return _store.random_open_point(area)
 
 
 ## Whether to break off and serve someone (see the class doc): a Server
@@ -1027,6 +1132,8 @@ func _try_help_serve() -> bool:
 			return _try_serve(_serve_after_wait)
 		State.AT_STATION:
 			return _station != null and not _station.is_busy() and _try_serve(_serve_after_wait)
+		State.ROAM:
+			return _try_serve(0.0 if assignment == Assignment.SERVER else _serve_after_wait)
 		State.TRAVEL:
 			if _next_room != null:
 				return false
@@ -1047,7 +1154,7 @@ static func server_free(tree: SceneTree) -> bool:
 			continue
 		if not w._potions.is_empty() or w.get_parent() != w._store:
 			continue
-		if w.state == State.ON_CALL or (w.state == State.TRAVEL and w._next_room == null
+		if w.state == State.ON_CALL or w.state == State.ROAM or (w.state == State.TRAVEL and w._next_room == null
 				and w._arrive_state == State.ON_CALL):
 			return true
 	return false
@@ -1118,7 +1225,7 @@ func _take_potion() -> void:
 ## Hands the customer the potion in hand (CounterService.sell).
 func _hand_over() -> void:
 	var service := get_tree().get_first_node_in_group("counter_service") as CounterService
-	if service and not _potions.is_empty() and service.sell(_customer, assignment_name, _potions[0]):
+	if service and not _potions.is_empty() and service.sell(_customer, assignment_name, _potions[0], self):
 		_potions.remove_at(0)
 		_show_carried()
 	_after_serving()

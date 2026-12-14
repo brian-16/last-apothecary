@@ -20,6 +20,10 @@ extends StaticBody2D
 ## the table front. The origin is the bottom centre of the table's
 ## footprint (its Y-sort origin); the table is solid (layers 1 and 5, like
 ## other furniture). Workers stand STAND_OFFSET from the origin to use it.
+##
+## Lucky Potions (Inventory.lucky_of) count as their base type here (for
+## the two-types rule and count_of); their bottles glow gold with a
+## twinkling star over them. take(id) by type gives a regular bottle first.
 
 signal stock_changed
 
@@ -122,7 +126,7 @@ static func stock_anywhere(tree: SceneTree, id: String) -> bool:
 func type_count() -> int:
 	var types := {}
 	for id in _stock:
-		types[id] = true
+		types[Inventory.base_id(id)] = true
 	return types.size()
 
 
@@ -139,7 +143,52 @@ func stock_count() -> int:
 
 ## Potions of one type on this shelf.
 func count_of(id: String) -> int:
-	return _stock.count(id)
+	var base := Inventory.base_id(id)
+	var n := 0
+	for held in _stock:
+		if Inventory.base_id(held) == base:
+			n += 1
+	return n
+
+
+## Lucky Potions on this shelf.
+func lucky_count() -> int:
+	var n := 0
+	for held in _stock:
+		if Inventory.is_lucky(held):
+			n += 1
+	return n
+
+
+## Potions waiting for a table, of a type (Lucky ones included).
+static func waiting_count(id: String) -> int:
+	var base := Inventory.base_id(id)
+	var n := 0
+	for held in waiting:
+		if Inventory.base_id(held) == base:
+			n += 1
+	return n
+
+
+## Takes one waiting potion of a type (a regular one first); false if none.
+static func take_waiting(id: String) -> bool:
+	var index := _index_of_type(waiting, id)
+	if index < 0:
+		return false
+	waiting.remove_at(index)
+	return true
+
+
+## Index of the last potion of id's type in list (exactly id first), or -1.
+static func _index_of_type(list: Array[String], id: String) -> int:
+	var exact := list.rfind(id)
+	if exact >= 0:
+		return exact
+	var base := Inventory.base_id(id)
+	for i in range(list.size() - 1, -1, -1):
+		if Inventory.base_id(list[i]) == base:
+			return i
+	return -1
 
 
 ## Puts a potion on the shelf.
@@ -160,11 +209,14 @@ func take_potion() -> String:
 	return id
 
 
-## Takes one potion of a kind off the table (false if it has none).
+## Takes one potion of a kind off the table (false if it has none): that
+## exact id if there is one (a regular bottle for a base id), else a bottle
+## of the same type.
 func take(id: String) -> bool:
-	var index := _stock.rfind(id)
+	var index := _index_of_type(_stock, id)
 	if index < 0:
 		return false
+	id = _stock[index]
 	_stock.remove_at(index)
 	Inventory.remove_all({id: 1})
 	_rebuild()
@@ -224,9 +276,14 @@ func _rebuild() -> void:
 		var x := -bottle_spacing * (per_row - 1) / 2.0 + col * bottle_spacing
 		var y := -surface_height - (4.0 if back else 0.0)
 		var sprite := Sprite2D.new()
-		sprite.name = "%s_%d" % [id, n + 1]
+		sprite.name = "%s_%d" % [id.replace(":", "_"), n + 1]
 		sprite.texture = texture
 		sprite.centered = false
 		sprite.position = Vector2(roundf(x - size.x / 2.0), y - size.y)
 		_potions.add_child(sprite)  # back row first, so the front row draws over it
+		if Inventory.is_lucky(id):
+			sprite.modulate = Lucky.BOTTLE_TINT
+			var star := Lucky.sparkle(0.5)
+			star.position = Vector2(size.x / 2.0 + 2.0, 1.0)
+			sprite.add_child(star)
 	stock_changed.emit()
