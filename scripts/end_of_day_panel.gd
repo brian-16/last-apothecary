@@ -13,7 +13,8 @@ extends CanvasLayer
 ## per worker from Ledger.worker_lines: Servers (customers served, gold
 ## brought in with tips), Brewers & Fusers (potions brewed / seeds fused,
 ## lucky batches) and Gardeners (herbs harvested, beds planted), grouped
-## by each worker's job, scrolling when the staff is long.
+## by each worker's job, scrolling when the staff is long. Each worker
+## still on staff has a Fire button (Worker.fire) right on its row.
 
 const WINDOW := Rect2(130, 24, 220, 0)  # height fits the content
 
@@ -36,6 +37,8 @@ const PAGE_NAMES: Array[String] = ["Summary", "Workers"]
 const WORKERS_HEIGHT := 170.0
 ## Job -> group heading, in the order the groups are listed.
 const GROUPS := [[["Server"], "Servers"], [["Brewer", "Fuser"], "Brewers & Fusers"], [["Garden"], "Gardeners"]]
+## A worker's day stats: a deep green that reads on the tan page.
+const STATS_INK := Color(0.04, 0.28, 0.08)
 
 
 func _ready() -> void:
@@ -184,10 +187,31 @@ func _worker_row(line: Dictionary) -> Control:
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(text)
 	text.add_child(UiKit.label("%s (%s)" % [line.name, line.role]))
-	var stats := UiKit.label(_worker_stats(line), UiKit.GOOD if _did_something(line) else UiKit.INK_LIGHT, 8)
+	var stats := UiKit.label(_worker_stats(line), STATS_INK if _did_something(line) else UiKit.INK_LIGHT)
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(stats)
+	var worker := instance_from_id(line.get("id", 0)) as Worker
+	if worker and is_instance_valid(worker) and not worker.is_queued_for_deletion():
+		var fire := UiKit.button("Fire", Vector2(30, 14))
+		fire.add_theme_color_override("font_color", Color(1.0, 0.7, 0.6))
+		fire.add_theme_color_override("font_hover_color", Color(1.0, 0.6, 0.5))
+		fire.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		fire.tooltip_text = "Let %s go" % line.name
+		fire.pressed.connect(_fire.bind(worker))
+		row.add_child(fire)
+	else:
+		var gone := UiKit.label("Fired", UiKit.BAD)
+		gone.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(gone)
 	return row
+
+
+## Fire from the Workers page: the worker leaves now; its line stays for
+## today (marked Fired).
+func _fire(worker: Worker) -> void:
+	if is_instance_valid(worker) and not worker.is_queued_for_deletion():
+		worker.fire()
+	_refresh_workers.call_deferred()
 
 
 static func _did_something(line: Dictionary) -> bool:

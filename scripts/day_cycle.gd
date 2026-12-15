@@ -4,6 +4,10 @@ extends Node
 ## (door open, walk-ins spawn) -> Evening (door closed; wages paid, the
 ## End of Day summary shown) -> next Morning. Phase lengths come from data/config.json
 ## "day_cycle". Call start() once listeners are connected.
+## Stars carry over: the next Morning starts on exactly the star count the
+## night ended with (up to 7 with prestige). A night that ends on
+## day_cycle.long_morning_stars (5.0) or more earns a long Morning
+## (day_cycle.long_morning_duration, 120s) to prep in.
 ## Debug builds: the "next_phase" action (N) skips to the next phase.
 
 signal phase_changed(phase: Phase, day: int)
@@ -27,11 +31,19 @@ var time_left := 0.0
 
 var _durations: Dictionary = {}  # Phase -> seconds
 var _running := false
+## Length of the phase now running (a long Morning differs from _durations).
+var _phase_length := 0.0
+var _long_morning_stars := 5.0
+var _long_morning_duration := 120.0
+## The Stars the last night ended with (carried into the next day).
+var night_end_stars := -1.0
 
 
 func _ready() -> void:
 	for p: Phase in DURATION_KEYS:
 		_durations[p] = float(Config.get_value(DURATION_KEYS[p], DEFAULT_DURATIONS[p]))
+	_long_morning_stars = float(Config.get_value("day_cycle.long_morning_stars", 5.0))
+	_long_morning_duration = float(Config.get_value("day_cycle.long_morning_duration", 120.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -64,12 +76,18 @@ func advance_phase() -> void:
 		Phase.DAY:
 			_enter(Phase.EVENING)
 		Phase.EVENING:
+			night_end_stars = Rating.stars
 			day += 1
 			_enter(Phase.MORNING)
 
 
 func phase_duration() -> float:
-	return _durations[phase]
+	return _phase_length
+
+
+## True if this Morning is the long one a 5+ star night earned.
+func is_long_morning() -> bool:
+	return phase == Phase.MORNING and _phase_length > _durations[Phase.MORNING]
 
 
 ## 0.0 at the start of the current phase, 1.0 at its end.
@@ -83,8 +101,16 @@ static func phase_name(p: Phase) -> String:
 
 func _enter(new_phase: Phase) -> void:
 	phase = new_phase
-	time_left = _durations[phase]
-	print("Day %d - %s" % [day, phase_name(phase)])
+	_phase_length = _durations[phase]
+	if phase == Phase.MORNING and night_end_stars >= 0.0:
+		# The new day keeps the night's exact Stars, and a 5+ star night
+		# buys a longer Morning.
+		Rating.set_stars(night_end_stars)
+		if night_end_stars >= _long_morning_stars:
+			_phase_length = maxf(_phase_length, _long_morning_duration)
+	time_left = _phase_length
+	print("Day %d - %s (%.0fs)%s" % [day, phase_name(phase), _phase_length,
+		"  Stars carried over: %.2f" % night_end_stars if phase == Phase.MORNING and night_end_stars >= 0.0 else ""])
 	if phase == Phase.MORNING:
 		Ledger.reset()
 	if phase == Phase.EVENING:

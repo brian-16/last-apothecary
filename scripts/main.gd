@@ -3,6 +3,13 @@ extends Node2D
 ## camera and the door-travel fade. The camera follows the player, kept
 ## inside the current room (both rooms are bigger than the screen and
 ## scroll; the garden sits well below the store so they never overlap).
+##
+## The mouse wheel zooms the camera in steps that keep the pixel art crisp:
+## every world pixel always covers a whole number of screen pixels. At 1x
+## and the 2x zoom-in the game renders as usual (a 480x270 viewport scaled
+## up); zoomed out (2/3 at a 3x window: each world pixel 2 screen pixels)
+## it renders at the window's resolution (canvas_items stretch) so nothing
+## is dropped. The HUD keeps its size throughout.
 
 @onready var _player: Player = $Player
 @onready var _camera: Camera2D = $Camera2D
@@ -14,6 +21,15 @@ var _current_room: StringName = &"store"
 var _traveling := false
 
 const DEBUG_GOLD := 1000
+## The viewport's base size (project display settings).
+const BASE_VIEW := Vector2(480, 270)
+## Zoomed-out steps that would show a view wider than this (px) are skipped:
+## past it you'd mostly see the void around a room.
+const MAX_VIEW_WIDTH := 1000.0
+## The closest zoom-in.
+const MAX_ZOOM := 2.0
+
+var _zoom := 1.0
 
 
 func _ready() -> void:
@@ -37,6 +53,9 @@ func _ready() -> void:
 	harvest_feed.name = "HarvestFeed"
 	add_child(harvest_feed)
 	_style_hud()
+	var minimap: CanvasLayer = preload("res://scripts/minimap.gd").new()
+	minimap.name = "Minimap"
+	add_child(minimap)
 	for room: Room in $Rooms.get_children():
 		_rooms[room.room_id] = room
 		for door in room.get_doors():
@@ -74,18 +93,71 @@ func _style_hud() -> void:
 
 
 ## Centres the camera (anchored at its top-left) on the player, clamped to
-## the current room, on whole pixels.
+## the current room (a room smaller than the view sits in its middle), on
+## whole pixels.
 func _update_camera() -> void:
 	var rect := (_rooms[_current_room] as Room).global_rect()
-	var view := get_viewport().get_visible_rect().size
+	var view := get_viewport().get_visible_rect().size / _camera.zoom
 	var top_left := _player.global_position - view / 2.0
-	top_left.x = clampf(top_left.x, rect.position.x, maxf(rect.position.x, rect.end.x - view.x))
-	top_left.y = clampf(top_left.y, rect.position.y, maxf(rect.position.y, rect.end.y - view.y))
+	for axis in 2:
+		if rect.size[axis] <= view[axis]:
+			top_left[axis] = rect.position[axis] - (view[axis] - rect.size[axis]) / 2.0
+		else:
+			top_left[axis] = clampf(top_left[axis], rect.position[axis], rect.end[axis] - view[axis])
 	_camera.global_position = top_left.round()
 
 
-## Debug: G adds gold for testing.
+# --- Zoom ------------------------------------------------------------------------
+
+## The camera's current zoom (1.0 normal, below 1 zoomed out).
+func zoom_level() -> float:
+	return _zoom
+
+
+## The zoom steps for the window's size, most zoomed out first: n/k for a
+## window k times the base size (each world pixel n screen pixels), then
+## 1x and the 2x zoom-in.
+func zoom_levels() -> Array[float]:
+	var window := Vector2(get_window().size)
+	var k := maxi(1, floori(minf(window.x / BASE_VIEW.x, window.y / BASE_VIEW.y)))
+	var levels: Array[float] = []
+	for n in range(1, k):
+		var z := float(n) / k
+		if BASE_VIEW.x / z <= MAX_VIEW_WIDTH:
+			levels.append(z)
+	levels.append(1.0)
+	levels.append(MAX_ZOOM)
+	return levels
+
+
+## Moves one zoom step out (-1) or in (+1).
+func zoom_step(direction: int) -> void:
+	var levels := zoom_levels()
+	var index := 0
+	for i in levels.size():  # the step nearest the current zoom
+		if absf(levels[i] - _zoom) < absf(levels[index] - _zoom):
+			index = i
+	set_zoom(levels[clampi(index + direction, 0, levels.size() - 1)])
+
+
+func set_zoom(value: float) -> void:
+	_zoom = value
+	_camera.zoom = Vector2(value, value)
+	# Below 1x the viewport must render at the window's resolution, or the
+	# shrunken art would drop pixels.
+	get_window().content_scale_mode = (Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if value < 1.0
+		else Window.CONTENT_SCALE_MODE_VIEWPORT)
+	_update_camera()
+	_camera.reset_physics_interpolation()
+
+
+## Debug: G adds gold for testing. Mouse wheel: zoom.
 func _unhandled_input(event: InputEvent) -> void:
+	var wheel := event as InputEventMouseButton
+	if wheel and wheel.pressed and wheel.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		zoom_step(1 if wheel.button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("debug_gold"):
 		Inventory.add("gold", DEBUG_GOLD)
 		print("[debug] +%d gold - now %d gold" % [DEBUG_GOLD, Inventory.count("gold")])
@@ -109,12 +181,13 @@ func _update_ambience() -> void:
 func _on_door_entered(door: Door) -> void:
 	if _traveling:
 		return
-	_travel_to(door.target_room)
+	_travel_to(door.target_room, door)
 
 
 ## Door travel is atomic: input frozen for the full travel time
-## (fade out, switch room, fade in). World timers keep running.
-func _travel_to(target: StringName) -> void:
+## (fade out, switch room, fade in). World timers keep running. You come
+## out at the far side of the door you took (door.arrive_at).
+func _travel_to(target: StringName, door: Door = null) -> void:
 	if not _rooms.has(target):
 		push_error("No room with id '%s'" % target)
 		return
@@ -129,7 +202,7 @@ func _travel_to(target: StringName) -> void:
 	var from := _current_room
 	_current_room = target
 	var room: Room = _rooms[target]
-	_player.global_position = room.get_spawn_position(from)
+	_player.global_position = door.arrival_position(room) if door else room.get_spawn_position(from)
 	_player.reset_physics_interpolation()
 	_update_camera()
 	_update_ambience()

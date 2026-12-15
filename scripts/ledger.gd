@@ -27,7 +27,7 @@ static var lucky_sales := 0
 static var lucky_bonus := 0
 ## What each worker did today (End of Day, Workers page): worker instance
 ## id -> {name, look, role, served, gold, tips, crafted, lucky, fused,
-## harvested, planted}. A worker fired during the day keeps its line.
+## harvested, planted, order, id}. A worker fired during the day keeps its line.
 static var workers := {}
 
 
@@ -121,7 +121,8 @@ static func worker_line(worker: Node) -> Dictionary:
 	var id := worker.get_instance_id()
 	if not workers.has(id):
 		workers[id] = {"name": "", "look": &"", "role": "", "served": 0, "gold": 0, "tips": 0,
-			"crafted": 0, "lucky": 0, "fused": 0, "harvested": 0, "planted": 0, "order": workers.size()}
+			"crafted": 0, "lucky": 0, "fused": 0, "harvested": 0, "planted": 0, "order": workers.size(),
+			"id": id}
 	var line: Dictionary = workers[id]
 	line.name = String(worker.call("display_name"))
 	line.look = worker.get("look")

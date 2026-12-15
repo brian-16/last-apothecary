@@ -70,7 +70,9 @@
 	"day_cycle": {
 		"morning_duration": 60.0,
 		"day_duration": 360.0,
-		"evening_duration": 60.0
+		"evening_duration": 60.0,
+		"long_morning_stars": 5.0,
+		"long_morning_duration": 120.0
 	},
 	"inventory": {
 		"herb_cap": 50,

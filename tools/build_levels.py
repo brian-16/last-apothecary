@@ -22,6 +22,11 @@ ROOT = Path(__file__).resolve().parent.parent
 COLS, ROWS = 54, 30
 DOOR_ROWS = (7, 8, 9)  # y 112..160: the gap in the store's side walls
 GARDEN_DOOR_ROWS = (13, 14, 15)  # y 208..256: the garden's way out to the store
+# The second way between the rooms: the cobbled path along the foot of the
+# garden's hill runs on east to a gap in the right hedge (these rows), which
+# opens into the store's workshop wing through its left wall (WING_DOOR_ROWS).
+GARDEN_LOWER_DOOR_ROWS = (19, 20, 21)
+WING_DOOR_ROWS = (22, 23, 24)  # y 352..400, the wing's left wall by the Cauldron
 
 
 class Scene:
@@ -127,7 +132,7 @@ def store_cells() -> dict:
             yard = x > STORE_WING_RIGHT and y > STORE_HALL_BOTTOM
             if x > STORE_RIGHT_WALL or yard:
                 t = art.STORE_COBBLE
-            elif x in (0, STORE_RIGHT_WALL) and y in DOOR_ROWS:
+            elif (x in (0, STORE_RIGHT_WALL) and y in DOOR_ROWS) or (x == 0 and y in WING_DOOR_ROWS):
                 t = art.STORE_THRESHOLD
             elif (y == 0 or x in (0, STORE_RIGHT_WALL) or y == STORE_ROWS - 1
                   or (y == STORE_HALL_BOTTOM and x >= STORE_WING_RIGHT)
@@ -293,6 +298,12 @@ def build_store() -> None:
            'target_room = &"garden"')
     s.node('[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToGarden"]',
            'shape = SubResource("RectangleShape2D_door")')
+    wing_door_y = (WING_DOOR_ROWS[0] + WING_DOOR_ROWS[-1] + 1) * 16 // 2
+    s.node('[node name="DoorToGardenLower" type="Area2D" parent="."]', "collision_layer = 0",
+           "collision_mask = 2", f"position = Vector2(8, {wing_door_y})", f"script = {door}",
+           'target_room = &"garden"', 'arrive_at = &"store_lower"')
+    s.node('[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToGardenLower"]',
+           'shape = SubResource("RectangleShape2D_door")')
     dx = STORE_RIGHT_WALL * 16
     s.node('[node name="DoorToOutside" type="TextureRect" parent="."]', "z_index = -1",
            f"offset_left = {dx}.0", "offset_top = 112.0", f"offset_right = {dx + 16}.0",
@@ -301,6 +312,7 @@ def build_store() -> None:
 
     s.node('[node name="Spawns" type="Node2D" parent="."]')
     s.node('[node name="garden" type="Marker2D" parent="Spawns"]', "position = Vector2(36, 135)")
+    s.node('[node name="garden_lower" type="Marker2D" parent="Spawns"]', f"position = Vector2(36, {wing_door_y - 1})")
     s.node('[node name="Customers" type="Node2D" parent="."]', "y_sort_enabled = true")
     s.node('[node name="CustomerSpawner" type="Node2D" parent="." '
            'node_paths=PackedStringArray("door", "customers_parent")]',
@@ -376,7 +388,8 @@ def garden_path() -> set:
     path |= {(x, y) for x in range(r + 1, COLS) for y in GARDEN_DOOR_ROWS}       # out to the store door
     path |= {(x, y) for x in range(r + 5, r + 12) for y in range(8, 13)}        # the basket's patio
     path |= {(x, y) for x in (r + 1, r + 2) for y in range(13, PATH_ROWS[1] + 1)}  # down the right side
-    path |= {(x, y) for x in range(1, r + 3) for y in PATH_ROWS}                # along the foot of the hill
+    path |= {(x, y) for x in range(1, COLS) for y in PATH_ROWS}                 # along the foot of the hill, out east
+    path |= {(x, y) for x in range(COLS - 3, COLS) for y in GARDEN_LOWER_DOOR_ROWS}  # the lower door's threshold
     path |= {(x, y) for x in LANE_COLS for y in range(PATH_ROWS[1] + 1, ROWS - 2)}  # the meadow lane
     return path
 
@@ -530,8 +543,9 @@ def build_garden() -> None:
     for i, x in enumerate(range(20, W - 10, 34)):    # bottom edge, overhanging the grass
         bush(tops[(i + 2) % len(tops)], x + (i % 2) * 5, H + (i % 3) * 2)
     door_top, door_bottom = GARDEN_DOOR_ROWS[0] * T, (GARDEN_DOOR_ROWS[-1] + 1) * T
-    for i, y in enumerate(range(46, H, 28)):        # right edge, clear of the door path
-        if door_top - 8 <= y <= door_bottom + 24:
+    low_top, low_bottom = GARDEN_LOWER_DOOR_ROWS[0] * T, (GARDEN_LOWER_DOOR_ROWS[-1] + 1) * T
+    for i, y in enumerate(range(46, H, 28)):        # right edge, clear of both door paths
+        if door_top - 8 <= y <= door_bottom + 24 or low_top - 8 <= y <= low_bottom + 24:
             continue
         bush(tops[i % len(tops)], W - 6, y)
     s.prop(d, "TreeTopLeft", "env_tree_mid", 6, 30)
@@ -554,10 +568,10 @@ def build_garden() -> None:
     solid("PotBig", "env_pot", 776, 136, (10, 6))
     solid("PotRound", "env_pot_round", 794, 142, (10, 6))
     solid("Ring", "env_ruin_ring", 720, 380, (30, 12))
-    solid("StatueEast", "env_statue", 800, 330, (16, 8))
+    solid("StatueEast", "env_statue", 800, 392, (16, 8))
     solid("Pillar2", "env_pillar", 616, 436, (14, 8))
     solid("PillarBroken2", "env_pillar_broken", 800, 440, (14, 8))
-    solid("RockEast", "env_rock_big", 640, 316, (26, 10))
+    solid("RockEast", "env_rock_big", 600, 380, (26, 10))
     # The meadow: a boulder and a broken pillar among the grass.
     solid("RockMeadow", "env_rock_big", 120, 420, (26, 10))
     solid("PillarMeadow", "env_pillar_broken", 456, 388, (14, 8))
@@ -573,7 +587,7 @@ def build_garden() -> None:
     decor("BushLeft", "env_bush_small", 36, 200)
     for x, y in ((56, 40), (120, 100), (440, 100), (520, 60), (36, 260), (96, 290),
                  (210, 360), (330, 380), (520, 360), (560, 420), (80, 380), (240, 440),
-                 (400, 470), (650, 230), (760, 230), (820, 270), (700, 330), (660, 400),
+                 (400, 470), (650, 230), (760, 230), (820, 270), (700, 360), (660, 400),
                  (780, 420), (620, 120), (720, 110), (300, 160), (180, 200), (408, 250),
                  (150, 470), (500, 460), (60, 330), (600, 360), (840, 100)):
         tuft(x, y)
@@ -598,7 +612,15 @@ def build_garden() -> None:
     s.node('[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToStore"]',
            'shape = SubResource("RectangleShape2D_door")')
     s.node('[node name="Spawns" type="Node2D" parent="."]')
+    low_y = (GARDEN_LOWER_DOOR_ROWS[0] + GARDEN_LOWER_DOOR_ROWS[-1] + 1) * T // 2
+    s.node('[node name="DoorToStoreLower" type="Area2D" parent="."]', "collision_layer = 0",
+           "collision_mask = 2", f"position = Vector2({W - 8}, {low_y})",
+           f'script = {s.res("Script", "res://scripts/door.gd")}', 'target_room = &"store"',
+           'arrive_at = &"garden_lower"')
+    s.node('[node name="CollisionShape2D" type="CollisionShape2D" parent="DoorToStoreLower"]',
+           'shape = SubResource("RectangleShape2D_door")')
     s.node('[node name="store" type="Marker2D" parent="Spawns"]', f"position = Vector2({W - 36}, {door_y - 1})")
+    s.node('[node name="store_lower" type="Marker2D" parent="Spawns"]', f"position = Vector2({W - 36}, {low_y - 1})")
     s.node('[node name="Worker" parent="." node_paths=PackedStringArray("plots") '
            f'instance={s.res("PackedScene", "res://scenes/Worker.tscn")}]',
            f"position = Vector2({STAIRS_COL * T + 8}, {PATH_ROWS[0] * T + 12})", 'plots = NodePath("../Plots")')

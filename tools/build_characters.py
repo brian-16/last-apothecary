@@ -178,9 +178,12 @@ HALVE_ABOVE = 44
 # tier (min stars) -> drawn height cap (px, before CHARACTER_SCALE)
 TIER_HEIGHT = {1.0: 24, 2.0: 24, 3.0: 24, 4.0: 26, 5.0: 28, 6.0: 30, 7.0: 36}
 
-# Looks drawn at a set scale instead (Santa's sheet draws him small: 1.6
-# x 1.25 = exactly 2 screen px per sheet px).
-SCALE_OVERRIDE = {"santa": 1.6}
+# Looks drawn at a set scale instead.
+SCALE_OVERRIDE = {}
+# Looks kept at their sheet's full resolution (drawn at a clean scale like
+# the rest, never halved): halving these (box-filtered) smears their
+# detail - the Cacodaemon's eye, the Cyclops's face, Santa's trim.
+NO_HALVE = {"santa", "cyclops", "cacodaemon"}
 # Allowed sprite scales, largest first (CharacterLooks multiplies by 1.25).
 CLEAN_SCALES = (1.0, 0.8)
 # Screen px per tier-cap px (the cap is in sheet px at CHARACTER_SCALE).
@@ -227,7 +230,24 @@ ROSTER = {
 def _cells(spec):
     path, w, h, row, count = spec
     image = Image.open(ASSETS / path).convert("RGBA")
-    return [image.crop((c * w, row * h, c * w + w, row * h + h)) for c in range(count)]
+    return [_despeckle_edges(image.crop((c * w, row * h, c * w + w, row * h + h))) for c in range(count)]
+
+
+def _despeckle_edges(cell: Image.Image) -> Image.Image:
+    """Clears lone opaque pixels on a cell's border (grid dots some sheets
+    leave in their corners, like Santa's), which would stretch its crop."""
+    alpha = cell.getchannel("A")
+    w, h = cell.size
+    border = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+    for x, y in border:
+        if alpha.getpixel((x, y)) == 0:
+            continue
+        lonely = all(alpha.getpixel((x + dx, y + dy)) == 0
+                     for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                     if (dx or dy) and 0 <= x + dx < w and 0 <= y + dy < h)
+        if lonely:
+            cell.putpixel((x, y), (0, 0, 0, 0))
+    return cell
 
 
 def _feet_x(frame: Image.Image) -> float:
@@ -261,7 +281,7 @@ def build_roster() -> None:
     for name, (label, stars, idle, walk, faces_right, fps_idle, fps_walk) in ROSTER.items():
         kinds = {"idle": _cells(idle), "walk": _cells(walk)}
         tall = max(f.getchannel("A").getbbox()[3] - f.getchannel("A").getbbox()[1] for f in kinds["idle"])
-        if tall > HALVE_ABOVE or _too_tall(kinds, stars):
+        if name not in NO_HALVE and (tall > HALVE_ABOVE or _too_tall(kinds, stars)):
             kinds = {k: [halve(f) for f in frames] for k, frames in kinds.items()}
         cx = _feet_x(kinds["idle"][0])
         union = None

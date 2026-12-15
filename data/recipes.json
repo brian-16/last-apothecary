@@ -64,49 +64,49 @@
 			"id": "mint_seed",
 			"name": "Mint Seed",
 			"herb": "Mint",
-			"price": 10,
+			"price": 5,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/spinach_seeds.png"
 		},
 		{
 			"id": "root_seed",
 			"name": "Root Seed",
 			"herb": "Root",
-			"price": 10,
+			"price": 5,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/sweet_potato_seeds.png"
 		},
 		{
 			"id": "bloom_seed",
 			"name": "Bloom Seed",
 			"herb": "Bloom",
-			"price": 15,
+			"price": 8,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/tulip_seeds.png"
 		},
 		{
 			"id": "lavender_seed",
 			"name": "Lavender Seed",
 			"herb": "Lavender",
-			"price": 20,
+			"price": 10,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/lavender_seeds.png"
 		},
 		{
 			"id": "ginger_seed",
 			"name": "Ginger Seed",
 			"herb": "Ginger",
-			"price": 20,
+			"price": 10,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/ginger_seeds.png"
 		},
 		{
 			"id": "raspberry_seed",
 			"name": "Raspberry Seed",
 			"herb": "Raspberry",
-			"price": 25,
+			"price": 13,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/raspberry_seeds.png"
 		},
 		{
 			"id": "tea_seed",
 			"name": "Tea Seed",
 			"herb": "Tea",
-			"price": 25,
+			"price": 13,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/tea_seeds.png"
 		}
 	],

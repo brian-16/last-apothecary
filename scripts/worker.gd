@@ -164,6 +164,7 @@ var _serve_after_wait: float
 
 var _path: Array[Vector2] = []
 var _next_room: Room  # entered when a TRAVEL path ends, if set
+var _via_door: Door  # the doorway that TRAVEL path leads through
 var _arrive_state: State = State.IDLE  # entered when a same-room TRAVEL ends
 var _wait_left := 0.0
 var _stuck_time := 0.0
@@ -316,7 +317,7 @@ func on_furniture_removed(node: Node2D) -> void:
 	elif node == _shelf:
 		_shelf = null
 		if state == State.TAKE_POTION or (state == State.TRAVEL and _arrive_state == State.TAKE_POTION):
-			_shelf = PotionDisplay.nearest_stocked(get_tree(), global_position)
+			_shelf = PotionDisplay.nearest_stocked(get_tree(), _serve_point())
 			if _shelf:
 				_walk(_route(_shelf.stand_position()), State.TAKE_POTION)
 			else:
@@ -435,27 +436,51 @@ func _walk(path: Array[Vector2], arrive_state: State) -> void:
 	_update_action_bubble()
 
 
-## Walks to this room's door to room, then steps through it.
+## Walks to this room's nearest door to room (the Store and Garden are
+## joined twice: by the hall and by the workshop wing / lower path), then
+## steps through it.
 func _travel_to_room(room: Room) -> void:
 	var here := get_parent() as Room
-	if here == _garden:
-		var door := (_garden.get_node("DoorToStore") as Node2D).global_position
-		_path = _route(door + GARDEN_DOOR_APPROACH)
-		_path.append(door)
-	elif here == _store:
-		_path = _route((_store.get_node("DoorToGarden") as Node2D).global_position)
-	else:
-		_path = []
+	_via_door = null
+	_path = []
+	var best_length := INF
+	var doors: Array[Door] = here.get_doors() if here else ([] as Array[Door])
+	for door: Door in doors:
+		if door.target_room != room.room_id:
+			continue
+		var at := door.global_position
+		var path: Array[Vector2]
+		if here == _garden:
+			path = _route(at + GARDEN_DOOR_APPROACH)
+			path.append(at)
+		else:
+			path = _route(at)
+		var length := _path_length(path)
+		if length < best_length:
+			best_length = length
+			_path = path
+			_via_door = door
 	_next_room = room
 	_stuck_time = 0.0
 	state = State.TRAVEL
 	_update_action_bubble()
 
 
+func _path_length(path: Array[Vector2]) -> float:
+	var length := 0.0
+	var at := global_position
+	for point in path:
+		length += at.distance_to(point)
+		at = point
+	return length
+
+
 func _change_room(room: Room) -> void:
 	var from := (get_parent() as Room).room_id
+	var arrive := _via_door.arrival_position(room) if is_instance_valid(_via_door) else room.get_spawn_position(from)
 	reparent(room)
-	global_position = room.get_spawn_position(from)
+	global_position = arrive
+	_via_door = null
 	_next_room = null
 	_resume()
 
@@ -1228,7 +1253,8 @@ func _try_serve(min_wait: float, near := 0.0) -> bool:
 
 
 ## Claims the customer and sets off: straight to their counter with a
-## potion already in hand, else to the nearest stocked shelf first.
+## potion already in hand, else first to the stocked shelf nearest that
+## customer's counter.
 func _start_serving(customer: Customer) -> void:
 	if state == State.AT_STATION:
 		_leave_station()
@@ -1238,9 +1264,18 @@ func _start_serving(customer: Customer) -> void:
 		print("%s takes a potion in hand to a customer at %s" % [_who(), customer.counter.name])
 		_walk(_route(customer.counter.staff_spot_for(look)), State.SERVING)
 		return
-	_shelf = PotionDisplay.nearest_stocked(get_tree(), global_position)
-	print("%s fetches a potion for a customer at %s" % [_who(), customer.counter.name])
+	_shelf = PotionDisplay.nearest_stocked(get_tree(), _serve_point())
+	print("%s fetches a potion from %s for a customer at %s" % [_who(), _shelf.name, customer.counter.name])
 	_walk(_route(_shelf.stand_position()), State.TAKE_POTION)
+
+
+## Where the potion is going: the counter spot of the customer being
+## served (so the stocked table nearest that counter is picked), else the
+## worker itself.
+func _serve_point() -> Vector2:
+	if is_instance_valid(_customer) and is_instance_valid(_customer.counter):
+		return _customer.counter.staff_spot_for(look)
+	return global_position
 
 
 ## At the shelf: take a potion and carry it to the customer's counter. If
@@ -1249,7 +1284,7 @@ func _start_serving(customer: Customer) -> void:
 func _take_potion() -> void:
 	var id := _shelf.take_potion() if is_instance_valid(_shelf) else ""
 	if id == "":
-		_shelf = PotionDisplay.nearest_stocked(get_tree(), global_position)
+		_shelf = PotionDisplay.nearest_stocked(get_tree(), _serve_point())
 		if _shelf == null:
 			print("%s found the shelves empty" % _who())
 			_after_serving()
