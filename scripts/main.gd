@@ -9,7 +9,9 @@ extends Node2D
 ## and the 2x zoom-in the game renders as usual (a 480x270 viewport scaled
 ## up); zoomed out (2/3 at a 3x window: each world pixel 2 screen pixels)
 ## it renders at the window's resolution (canvas_items stretch) so nothing
-## is dropped. The HUD keeps its size throughout.
+## is dropped. The HUD looks exactly the same throughout: its text is still
+## rasterized at base size (oversampling_override) and its stars are drawn
+## in whole pixels (RatingLabel).
 
 @onready var _player: Player = $Player
 @onready var _camera: Camera2D = $Camera2D
@@ -147,6 +149,9 @@ func set_zoom(value: float) -> void:
 	# shrunken art would drop pixels.
 	get_window().content_scale_mode = (Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if value < 1.0
 		else Window.CONTENT_SCALE_MODE_VIEWPORT)
+	# ...but text keeps being rasterized at its base size (then scaled up
+	# whole pixels), so the HUD and every panel look exactly as at 1x.
+	get_window().oversampling_override = 1.0 if value < 1.0 else 0.0
 	_update_camera()
 	_camera.reset_physics_interpolation()
 

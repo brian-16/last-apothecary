@@ -5,6 +5,10 @@ extends Label
 ## row, each overlapping the one before, so a 6.5-star shop shows five gold
 ## stars with one and a half violet ones on top. While Reputation is under
 ## the prestige bar the Rep readout shows how far it is ("Rep: 320/500").
+## The stars are drawn as whole pixels (a pixel is lit if its centre falls in
+## the shape), so they look the same however the screen is scaled: zoomed
+## out the game renders at the window's resolution, where smooth polygons
+## would come out finer than the rest of the HUD.
 
 const STAR_COUNT := 5
 const STAR_STEP := 8.0
@@ -70,7 +74,7 @@ func _draw() -> void:
 	for fill in prestige_fill(stars):
 		if fill <= 0.0:
 			break
-		draw_circle(centre, OUTER + 1.0, Color(GLOW, GLOW.a * pulse))
+		_fill_circle(centre, OUTER + 1.0, Color(GLOW, GLOW.a * pulse))
 		_draw_star(centre, fill, PRESTIGE.lerp(Color.WHITE, 0.3 * pulse), Color(0.22, 0.12, 0.3))
 		centre += PRESTIGE_STEP
 
@@ -87,16 +91,29 @@ func _draw_star(centre: Vector2, fill: float, color: Color, empty: Color) -> voi
 		var radius := (OUTER if k % 2 == 0 else INNER) + 0.9
 		var angle := -PI / 2.0 + k * PI / 5.0
 		outline.append(centre + Vector2(cos(angle), sin(angle)) * radius)
-	draw_colored_polygon(outline, OUTLINE)
-	draw_colored_polygon(points, empty)
+	_fill_pixels(outline, OUTLINE)
+	_fill_pixels(points, empty)
 	if fill <= 0.0:
 		return
-	if fill >= 1.0:
-		draw_colored_polygon(points, color)
-		return
-	var left := centre.x - OUTER
-	var clip := PackedVector2Array([
-		Vector2(left, centre.y - OUTER - 1), Vector2(left + OUTER * 2.0 * fill, centre.y - OUTER - 1),
-		Vector2(left + OUTER * 2.0 * fill, centre.y + OUTER + 1), Vector2(left, centre.y + OUTER + 1)])
-	for part in Geometry2D.intersect_polygons(points, clip):
-		draw_colored_polygon(part, color)
+	var right := INF if fill >= 1.0 else centre.x - OUTER + OUTER * 2.0 * fill
+	_fill_pixels(points, color, right)
+
+
+## Lights each whole pixel whose centre is inside the polygon (and left of
+## max_x), the way the GPU fills a polygon at the HUD's own resolution.
+func _fill_pixels(polygon: PackedVector2Array, color: Color, max_x := INF) -> void:
+	var box := Rect2(polygon[0], Vector2.ZERO)
+	for point in polygon:
+		box = box.expand(point)
+	for y in range(floori(box.position.y), ceili(box.end.y)):
+		for x in range(floori(box.position.x), ceili(box.end.x)):
+			var c := Vector2(x + 0.5, y + 0.5)
+			if c.x < max_x and Geometry2D.is_point_in_polygon(c, polygon):
+				draw_rect(Rect2(x, y, 1, 1), color)
+
+
+func _fill_circle(centre: Vector2, radius: float, color: Color) -> void:
+	for y in range(floori(centre.y - radius), ceili(centre.y + radius)):
+		for x in range(floori(centre.x - radius), ceili(centre.x + radius)):
+			if Vector2(x + 0.5, y + 0.5).distance_to(centre) <= radius:
+				draw_rect(Rect2(x, y, 1, 1), color)
