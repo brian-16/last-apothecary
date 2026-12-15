@@ -4,7 +4,11 @@ extends Node2D
 ## follows the mouse, snapped to the 16 px grid, green where it can go and
 ## red where it can't. Press and drag to the cell you want, then let go to
 ## drop a ghost there (a plain click drops it where you clicked; you can
-## place several). A dropped ghost can be dragged to another cell before
+## place several). Garden Plots paint instead: pressing on open ground
+## drops a ghost plot at once, and while the button is held every valid
+## cell the mouse passes over gets one too (a stroke fills the cells
+## between frames, so a fast drag leaves no gaps); letting go ends the
+## stroke, and moving the mouse afterwards adds nothing. A dropped ghost can be dragged to another cell before
 ## confirming (a Garden Plot is easy to nudge onto the right tile);
 ## clicking a ghost without dragging, or right clicking, takes it back.
 ## A bar at the bottom shows how many and the total price: Confirm (or
@@ -117,6 +121,10 @@ var _press_time := 0.0
 ## it started on; or -2 while a press on open ground may drag a new ghost.
 var _ghost_drag := -1
 var _ghost_drag_from := Vector2i.ZERO
+## Painting Garden Plots: the left button is held, and the last cell the
+## stroke reached (the next frame's stroke runs on from there).
+var _painting := false
+var _paint_last := Vector2i.ZERO
 ## Moving a Prop: where its origin would go, the props riding on it, and
 ## the offset from the mouse to its origin.
 var _prop_origin := Vector2.ZERO
@@ -238,6 +246,7 @@ func confirm() -> void:
 
 func _end() -> void:
 	_ghost_drag = -1
+	_painting = false
 	_clear_pending()
 	_kind = ""
 	_ghost.visible = false
@@ -290,11 +299,22 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	_room = here
+	if _painting:
+		# The release can land on the GUI (the Confirm bar) and never reach
+		# _unhandled_input, so a stroke also ends once the button is up.
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			_paint_to(get_global_mouse_position())
+		else:
+			_painting = false
 	_aim(get_global_mouse_position())
 	if not _can_afford_another():
 		_hint.text = "Not enough gold for another - Enter: confirm   Esc: cancel"
 	else:
 		_hint.text = "Click or drag: place   Drag a ghost: move   Click a ghost / right click: remove   Enter: confirm"
+		if _paints():
+			_hint.text = "Hold and drag: paint plots   Click a ghost / right click: remove   Enter: confirm   Esc: cancel"
+		if _painting:
+			_hint.text = "Painting plots - let go to stop   Enter: confirm   Esc: cancel"
 		if _ghost_drag >= 0:
 			_hint.text = "Let go to move the ghost here"
 		if _kind == "customer_counter":
@@ -354,6 +374,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not is_active():
 		return
 	var click := event as InputEventMouseButton
+	if _painting:
+		if click and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed:
+			get_viewport().set_input_as_handled()
+			_paint_to((make_input_local(click) as InputEventMouseButton).position)
+			_painting = false
+			return
+		if event is InputEventMouseMotion:
+			_paint_to((make_input_local(event) as InputEventMouseMotion).position)
+			return
+		if click:
+			get_viewport().set_input_as_handled()  # other buttons wait for the stroke
+			return
 	if click and click.button_index == MOUSE_BUTTON_LEFT and not click.pressed and _ghost_drag != -1:
 		get_viewport().set_input_as_handled()
 		_release_ghost((make_input_local(click) as InputEventMouseButton).position)
@@ -364,7 +396,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		var point := (make_input_local(click) as InputEventMouseButton).position
 		var under := _pending_at(_room.cell_of(point))
-		if click.button_index == MOUSE_BUTTON_LEFT:
+		if click.button_index == MOUSE_BUTTON_LEFT and under < 0 and _paints():
+			_painting = true
+			_paint_last = _room.cell_of(point)
+			_paint_to(point)
+		elif click.button_index == MOUSE_BUTTON_LEFT:
 			# Placed on release, so the ghost can be dragged to its cell first.
 			_ghost_drag = under if under >= 0 else -2
 			if under >= 0:
@@ -417,6 +453,47 @@ func _release_ghost(point: Vector2) -> void:
 		Config.log_event("Not enough gold for another %s" % _kinds[_kind].label)
 	else:
 		Config.log_event("Can't place the %s there" % _kinds[_kind].label)
+
+
+## Garden Plots are painted (hold and drag) rather than dropped one by one.
+func _paints() -> bool:
+	return _kind == "garden_plot"
+
+
+## Runs the paint stroke on from the last cell it reached to the cell under
+## a (global) point, dropping a ghost plot on every valid cell on the way
+## that has none yet (while there's gold for another).
+func _paint_to(point: Vector2) -> void:
+	if _room == null:
+		_painting = false
+		return
+	var to := _room.cell_of(point)
+	for cell in _line_cells(_paint_last, to):
+		if _pending_at(cell) < 0 and _can_afford_another() and _can_place(cell):
+			_add_pending(cell)
+	_paint_last = to
+
+
+## The grid cells on a straight line from one cell to another, both ends
+## included (Bresenham).
+static func _line_cells(from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	var d := (to - from).abs()
+	var step := Vector2i(signi(to.x - from.x), signi(to.y - from.y))
+	var err := d.x - d.y
+	var c := from
+	while true:
+		cells.append(c)
+		if c == to or cells.size() > 512:
+			break
+		var e2 := err * 2
+		if e2 > -d.y:
+			err -= d.y
+			c.x += step.x
+		if e2 < d.x:
+			err += d.x
+			c.y += step.y
+	return cells
 
 
 ## True if pending ghost `index` may move to a cell (its own old cells
@@ -481,8 +558,11 @@ func _add_pending(cell: Vector2i) -> void:
 	sprite.flip_h = _ghost.flip_h
 	sprite.centered = false
 	sprite.modulate = PENDING_COLOR
-	sprite.global_position = _ghost.global_position
 	add_child(sprite)
+	var rect := _footprint_rect(cell)
+	var tex_size := sprite.texture.get_size()
+	# Bottom-aligned and centred on the footprint, like the aiming ghost.
+	sprite.global_position = Vector2(rect.get_center().x - tex_size.x / 2.0, rect.end.y - tex_size.y).round()
 	move_child(sprite, 0)
 	_pending_sprites.append(sprite)
 	Config.log_event("Ghost %s #%d at %s - %dg so far" % [_kinds[_kind].label, _pending.size(), cell, _price * _pending.size()])

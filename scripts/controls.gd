@@ -39,6 +39,7 @@ const EXTRAS: Array[Array] = [
 	["Left click (Workers)", "Give that worker the clicked job, or Fire them"],
 	["Left click (Sell)", "Sell one herb or potion to the merchant, or All of that kind"],
 	["Left click / drag (placing)", "Drop a ghost where you let go; drag a ghost to another cell (click one to remove it)"],
+	["Hold left + drag (placing plots)", "Paint ghost plots on every free grass tile you pass over; let go to stop"],
 	["Right click (placing)", "Remove the ghost under the mouse (or the last one)"],
 	["R (placing / moving a counter)", "Turn the counter round (customers on the other side)"],
 	["Right click (a counter)", "Turn a placed counter round (nobody in line)"],

@@ -57,6 +57,7 @@ While placing stations, plots or baskets from the Shop:
 | Key | Action |
 | --- | --- |
 | Left click, or press and drag | Drop a ghost where you let go (green where it fits); place as many as you can afford |
+| Hold left and drag (Garden Plots) | Paint ghost plots on every free grass tile the mouse passes over; letting go stops painting |
 | Left drag a ghost | Move it to another cell before confirming (handy for lining up Garden Plots) |
 | Left click / right click on a ghost | Remove that ghost (right click elsewhere removes the last one) |
 | Enter, or the Confirm button | Pay for all the ghosts and build them |
