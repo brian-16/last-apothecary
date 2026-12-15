@@ -75,6 +75,8 @@ func sell(customer: Customer, seller: String, potion: String, worker: Node = nul
 		print("The Lucky %s got a tip! +%d gold" % [seller, tip])
 		Lucky.float_text(customer.get_parent(), customer.head_position() + Vector2(0, -22), "+%d Tip" % tip,
 			Color(0.55, 1.0, 0.6), 0.35)
+	if worker is Worker:
+		Ledger.record_worker_sale(worker, price, tip)
 	return true
 
 

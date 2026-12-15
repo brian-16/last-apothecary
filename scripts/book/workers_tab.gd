@@ -176,9 +176,13 @@ func _reassign(worker: Worker, job: int) -> void:
 
 ## The worker's idle-down frame cropped to the character (cached per look).
 static func portrait_of(worker: Worker) -> Texture2D:
-	if _portraits.has(worker.look):
-		return _portraits[worker.look]
-	var frames := CharacterLooks.frames_for(worker.look)
+	return portrait_for(worker.look)
+
+
+static func portrait_for(look: StringName) -> Texture2D:
+	if _portraits.has(look):
+		return _portraits[look]
+	var frames := CharacterLooks.frames_for(look)
 	var frame := frames.get_frame_texture(&"idle_down", 0)
 	var texture: Texture2D = frame
 	if frame:
@@ -186,5 +190,5 @@ static func portrait_of(worker: Worker) -> Texture2D:
 		var used := image.get_used_rect()
 		if used.has_area():
 			texture = ImageTexture.create_from_image(image.get_region(used))
-	_portraits[worker.look] = texture
+	_portraits[look] = texture
 	return texture

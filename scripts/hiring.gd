@@ -12,6 +12,9 @@ extends Node
 ##    random trait from worker.traits. New workers
 ##    start on a random job (Garden, Brewer, Fuser or Server) and head to it.
 ##  - Clicking a worker opens its WorkerMenu: change its job, or fire it.
+##    Holding the mouse on an idle or walking worker (Worker.can_pick_up)
+##    for HOLD seconds picks it up instead: it dangles from the mouse and
+##    is set down where the button is let go (Worker.put_down).
 ##  - "assign_worker" (C) next to a worker (within hiring.assign_range)
 ##    cycles its assignment: Garden -> Brewer -> Fuser -> Server.
 ## There's no cap on how many workers you can have: only the hiring cost.
@@ -26,6 +29,11 @@ var _assign_range: float
 ## The Hire button showing over a customer's head, if any.
 var _popup: Node2D
 var _popup_customer: Customer
+## Seconds the mouse must be held on a worker to pick it up.
+const HOLD := 0.18
+var _press_worker: Worker  # worker under a press not yet released
+var _press_time := 0.0
+var _held: Worker  # worker being carried
 
 
 func _ready() -> void:
@@ -36,6 +44,14 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
+	if click and not click.pressed and click.button_index == MOUSE_BUTTON_LEFT and _press_worker:
+		get_viewport().set_input_as_handled()
+		var point := get_viewport().get_canvas_transform().affine_inverse() * click.position
+		_release(point)
+		return
+	if event is InputEventMouseMotion and _held:
+		_held.carry_to(_mouse_world())
+		return
 	if click and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		var point := get_viewport().get_canvas_transform().affine_inverse() * click.position
 		var menu := get_tree().get_first_node_in_group("worker_menu") as WorkerMenu
@@ -43,8 +59,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if clicked_worker:
 			get_viewport().set_input_as_handled()
 			hide_hire_button()
-			if menu:
-				menu.open(clicked_worker)
+			_press_worker = clicked_worker
+			_press_time = 0.0
 			return
 		if menu and menu.visible:
 			menu.close()
@@ -70,6 +86,44 @@ func _unhandled_input(event: InputEvent) -> void:
 		if worker:
 			get_viewport().set_input_as_handled()
 			worker.cycle_assignment()
+
+
+## Counts the hold on a pressed worker; past HOLD it is picked up.
+func _update_hold(delta: float) -> void:
+	if _press_worker == null or _held:
+		return
+	if not is_instance_valid(_press_worker):
+		_press_worker = null
+		return
+	_press_time += delta
+	if _press_time >= HOLD and _press_worker.can_pick_up():
+		_held = _press_worker
+		var menu := get_tree().get_first_node_in_group("worker_menu") as WorkerMenu
+		if menu and menu.visible:
+			menu.close()
+		_held.pick_up()
+		_held.carry_to(_mouse_world())
+
+
+## The press ends: a quick click opens the worker's menu; a carried worker
+## is set down at the point.
+func _release(point: Vector2) -> void:
+	var worker := _press_worker
+	_press_worker = null
+	if _held:
+		if is_instance_valid(_held):
+			_held.put_down(point)
+		_held = null
+		return
+	if is_instance_valid(worker):
+		var menu := get_tree().get_first_node_in_group("worker_menu") as WorkerMenu
+		if menu:
+			menu.open(worker)
+
+
+## The mouse's position in the world.
+func _mouse_world() -> Vector2:
+	return get_viewport().get_canvas_transform().affine_inverse() * get_viewport().get_mouse_position()
 
 
 ## Turns a waiting customer into a Worker where they stand, with a random
@@ -154,7 +208,10 @@ func _on_hire_pressed(customer: Customer) -> void:
 		hire_customer(customer)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_hold(delta)
+	if _held and is_instance_valid(_held):
+		_held.carry_to(_mouse_world())
 	# The customer can't be hired any more (gave up, gone): drop their button.
 	if _popup_customer and (not is_instance_valid(_popup_customer) or not _popup_customer.can_be_hired()):
 		hide_hire_button()

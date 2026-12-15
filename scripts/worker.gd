@@ -69,12 +69,19 @@ extends CharacterBody2D
 ## STATION_IDLE_ROAM seconds, or a Server with nobody to serve now and then.
 ## A roaming Brewer / Fuser heads back as soon as its station can start
 ## something; a roaming Server serves at once and drifts back on call.
+## Strolls (garden WANDER, store ROAM) only head for roomy, reachable spots
+## (Room.random_roam_point) a little way off, and a walker that snags on a
+## corner glides past it rather than shoving into it; it faces the way it
+## means to go (not the way the wall slid it), so it never flickers.
+## Picking up: the player can hold the mouse on an idle or walking worker
+## (Hiring) to lift it (HELD) and drop it elsewhere in its room; it then
+## carries on with what it was doing from there (put_down).
 
 enum Assignment { GARDEN, BREWER, FUSER, SERVER }
 enum State {
 	IDLE, WANDER, WALK_TO_PLOT, PLANT, HARVEST, WALK_TO_BASKET, DEPOSIT,
 	TRAVEL, CHANGING_ROOM, AT_STATION, ON_CALL, TAKE_POTION, SERVING,
-	STOCK_SHELF, WAIT_BASKET, WAIT_SHELF, HARVESTED, REPLANT, ROAM,
+	STOCK_SHELF, WAIT_BASKET, WAIT_SHELF, HARVESTED, REPLANT, ROAM, HELD,
 }
 enum Job { NONE, PLANT, HARVEST }
 
@@ -83,15 +90,31 @@ const ASSIGNMENT_NAMES: Array[String] = ["Garden", "Brewer", "Fuser", "Server"]
 const STATION_KEYS: Array[String] = ["", "cauldron", "seed_forge", ""]
 
 const ARRIVE_DISTANCE := 1.0
-## Seconds of (almost) no progress before hopping to the next waypoint.
-const STUCK_TIME := 0.75
+## Seconds of (almost) no progress before gliding past whatever it snagged
+## on (no collision) to its next waypoint.
+const STUCK_TIME := 0.3
+## A stroll's next spot is at least this far away (px), so it never shuffles
+## on the spot.
+const MIN_STROLL := 28.0
+## How much the new axis of movement must beat the old one before the
+## worker turns (stops it flickering between two facings on a diagonal).
+const TURN_BIAS := 1.35
+## While carried, the worker hangs this far below the mouse (feet).
+const HELD_OFFSET := Vector2(0, 18)
+## States a worker can be picked up in: idle, strolling or walking
+## somewhere (not mid-job at a station, a plot, a shelf or a counter).
+const PICKUP_STATES: Array[State] = [
+	State.IDLE, State.WANDER, State.ROAM, State.ON_CALL, State.TRAVEL, State.AT_STATION,
+	State.WALK_TO_PLOT, State.WALK_TO_BASKET, State.WAIT_BASKET, State.WAIT_SHELF,
+]
 ## Where a Brewer/Fuser stands, relative to its station's centre.
 const STATION_STAND_OFFSET := Vector2(12, 10)
 ## Where a worker stands to tend a plot, relative to the plot's centre
 ## (just left of the tile, facing it, so the plant stays in view).
 const PLOT_STAND_OFFSET := Vector2(-13, 5)
-## Garden-local point on the path in front of the door to the store.
-const GARDEN_DOOR_APPROACH := Vector2(420, 136)
+## Where a worker heads before stepping through the garden's door to the
+## store: on the path this far in front of (left of) the door.
+const GARDEN_DOOR_APPROACH := Vector2(-52, 0)
 ## A store worker walking within this distance of a counter's staff side
 ## helps a customer who has waited there.
 const HELP_RANGE := 64.0
@@ -163,6 +186,11 @@ var _store: Room
 var _idle_for := 0.0  # seconds its station has had nothing to make
 var _roam_stops := 0  # stops left before a roaming Server goes back on call
 var _roam_check := 0.0
+var _gliding := false  # passing a snag without colliding, to the next waypoint
+var _move_dir := Vector2.ZERO  # where it walked this frame (for facing)
+var _held_state: State = State.IDLE  # what it was doing when picked up
+var _held_target := Vector2.INF  # where it was walking to then
+var _sway: Tween  # the dangle while held
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _label: Label = $AssignmentLabel
@@ -411,8 +439,9 @@ func _walk(path: Array[Vector2], arrive_state: State) -> void:
 func _travel_to_room(room: Room) -> void:
 	var here := get_parent() as Room
 	if here == _garden:
-		_path = _route(_garden.to_global(GARDEN_DOOR_APPROACH))
-		_path.append((_garden.get_node("DoorToStore") as Node2D).global_position)
+		var door := (_garden.get_node("DoorToStore") as Node2D).global_position
+		_path = _route(door + GARDEN_DOOR_APPROACH)
+		_path.append(door)
 	elif here == _store:
 		_path = _route((_store.get_node("DoorToGarden") as Node2D).global_position)
 	else:
@@ -466,6 +495,7 @@ func _physics_process(delta: float) -> void:
 			_wait_left -= delta
 			if _wait_left <= 0.0:
 				_carrying = _plot.harvest()
+				Ledger.record_worker_harvest(self)
 				print("Worker harvested %s from %s" % [_carrying, _plot.name])
 				_enter_state(State.HARVESTED)
 		State.HARVESTED:
@@ -525,6 +555,8 @@ func _physics_process(delta: float) -> void:
 					_resume()
 				else:
 					_deliver()  # that table filled up meanwhile: find another
+		State.HELD:
+			velocity = Vector2.ZERO
 		State.WAIT_SHELF:
 			if _try_help_serve():
 				return
@@ -561,6 +593,7 @@ func _enter_state(new_state: State) -> void:
 			_wait_left = _idle_time * randf_range(0.5, 1.5)
 		State.WANDER:
 			_path = _route(_random_farm_point())
+			_gliding = false
 		State.WALK_TO_PLOT:
 			_path = _route(_rect_center(_plot) + PLOT_STAND_OFFSET)
 		State.PLANT:
@@ -661,6 +694,7 @@ func _plant() -> void:
 	if herb == "":
 		herb = Inventory.random_type(Inventory.HERB)
 	_plot.plant(herb)
+	Ledger.record_worker_plant(self)
 	print("Worker planted %s in %s (%s)" % [herb, _plot.name, seed_name])
 
 
@@ -803,8 +837,8 @@ func _random_farm_point() -> Vector2:
 		var rect := (child as Control).get_global_rect()
 		area = rect if area.size == Vector2.ZERO else area.merge(rect)
 	if area.size == Vector2.ZERO:  # no plots yet: the lowest terrace
-		area = Rect2(_garden.to_global(Vector2(48, 112)), Vector2(256, 64))
-	return _garden.random_open_point(area.grow(12.0))
+		area = Rect2(_garden.to_global(Vector2(48, 208)), Vector2(480, 64))
+	return _garden.random_roam_point(area.grow(12.0), global_position, MIN_STROLL)
 
 
 func _release_plot() -> void:
@@ -977,6 +1011,8 @@ func status() -> String:
 			return "Idle"
 		State.ROAM:
 			return "Idle - strolling"
+		State.HELD:
+			return "Being carried"
 		State.WALK_TO_PLOT:
 			return "Going to %s" % ("harvest" if _job == Job.HARVEST else "plant")
 		State.PLANT:
@@ -1019,6 +1055,11 @@ func status() -> String:
 	if not _potions.is_empty():
 		return "Carrying potions"
 	return "Walking"
+
+
+## "Fast Imp": trait and look, as the Workers book names it.
+func display_name() -> String:
+	return ("%s %s" % [trait_name, CharacterLooks.display_name(look)]).strip_edges()
 
 
 func _who() -> String:
@@ -1113,7 +1154,7 @@ func _store_point() -> Vector2:
 		return global_position
 	var cells: Rect2i = _store.build_rects.pick_random()
 	var area := Rect2(_store.cell_position(cells.position), Vector2(cells.size) * Room.CELL)
-	return _store.random_open_point(area)
+	return _store.random_roam_point(area, global_position, MIN_STROLL)
 
 
 ## Whether to break off and serve someone (see the class doc): a Server
@@ -1253,44 +1294,149 @@ func _release_customer() -> void:
 
 # --- Movement ------------------------------------------------------------------------------
 
-## Walks the waypoint list in order; returns true once it is empty.
+## Walks the waypoint list in order; returns true once it is empty. If the
+## body makes (almost) no headway for STUCK_TIME (snagged on a corner the
+## grid thought clear) it glides on to the waypoint without colliding,
+## instead of shoving at the corner.
 func _follow_path() -> bool:
 	var dt := get_physics_process_delta_time()
+	_move_dir = Vector2.ZERO
 	while not _path.is_empty():
 		var to_target := _path[0] - global_position
 		var dist := to_target.length()
 		if dist <= ARRIVE_DISTANCE:
 			global_position = _path.pop_front()
 			_stuck_time = 0.0
+			_gliding = false
 			continue
 		# Don't overshoot on the last frame.
 		var speed := minf(_speed, dist / dt)
-		velocity = to_target / dist * speed
+		_move_dir = to_target / dist
+		velocity = _move_dir * speed
+		if _gliding:
+			global_position += velocity * dt
+			return false
 		var before := global_position
 		move_and_slide()
-		if before.distance_to(global_position) < speed * dt * 0.25:
+		velocity = _move_dir * speed  # face/animate the way it means to go
+		if before.distance_to(global_position) < speed * dt * 0.5:
 			_stuck_time += dt
 			if _stuck_time > STUCK_TIME:
-				global_position = _path.pop_front()
+				_gliding = true
 				_stuck_time = 0.0
 		else:
 			_stuck_time = 0.0
 		return false
 	velocity = Vector2.ZERO
+	_gliding = false
 	return true
 
 
-## Idle when not moving, Walk otherwise, facing the dominant axis of
-## movement (like the player).
+## Idle when not moving, Walk otherwise, facing the dominant axis of the
+## way it is heading; it only turns to the other axis once that clearly
+## dominates (TURN_BIAS), so it doesn't flicker on diagonals.
 func _update_animation() -> void:
+	if state == State.HELD:
+		_sprite.play("idle_down")
+		return
 	if velocity.is_zero_approx():
 		_sprite.play("idle_" + _facing)
 		return
-	if absf(velocity.x) >= absf(velocity.y):
-		_facing = "right" if velocity.x > 0.0 else "left"
+	var dir := velocity
+	var horizontal := _facing == "left" or _facing == "right"
+	var x := absf(dir.x) * (TURN_BIAS if horizontal else 1.0)
+	var y := absf(dir.y) * (1.0 if horizontal else TURN_BIAS)
+	if x >= y:
+		_facing = "right" if dir.x > 0.0 else "left"
 	else:
-		_facing = "down" if velocity.y > 0.0 else "up"
+		_facing = "down" if dir.y > 0.0 else "up"
 	_sprite.play("walk_" + _facing)
+
+
+# --- Picked up by the player ---------------------------------------------------------
+
+## True if the player may lift this worker now (idle or walking, not in the
+## middle of a job; see PICKUP_STATES).
+func can_pick_up() -> bool:
+	if state == State.HELD or is_queued_for_deletion() or occupied_station != null:
+		return false
+	if not (get_parent() is Room):
+		return false
+	return state in PICKUP_STATES
+
+
+## Lifts the worker off the floor (Hiring drags it with the mouse).
+func pick_up() -> void:
+	_held_state = state
+	_held_target = _path.back() if not _path.is_empty() else Vector2.INF
+	_path.clear()
+	_gliding = false
+	velocity = Vector2.ZERO
+	state = State.HELD
+	z_index = 10
+	collision_layer = 0
+	_sprite.rotation = 0.0
+	_sway = _sprite.create_tween().set_loops()
+	_sway.tween_property(_sprite, "rotation", 0.12, 0.35).set_trans(Tween.TRANS_SINE)
+	_sway.tween_property(_sprite, "rotation", -0.12, 0.35).set_trans(Tween.TRANS_SINE)
+	print("Picked up %s" % _who())
+
+
+## While held: hangs under the mouse (global point), kept inside its room.
+func carry_to(mouse: Vector2) -> void:
+	if state != State.HELD:
+		return
+	var room := get_parent() as Room
+	var at := mouse + HELD_OFFSET
+	if room:
+		var rect := room.global_rect()
+		at = at.clamp(rect.position, rect.end)
+	global_position = at
+
+
+## Sets the worker down on the open floor nearest a global point in its
+## room and lets it carry on: a walk is re-routed from here to where it was
+## going, a stroll picks a new spot, waiting stays waiting.
+func put_down(point: Vector2) -> void:
+	if state != State.HELD:
+		return
+	if _sway:
+		_sway.kill()
+		_sway = null
+	_sprite.rotation = 0.0
+	z_index = 0
+	collision_layer = 4
+	var room := get_parent() as Room
+	if room:
+		global_position = room.nearest_open_point(point)
+	reset_physics_interpolation()
+	_stuck_time = 0.0
+	print("Put %s down" % _who())
+	match _held_state:
+		State.TRAVEL:
+			if _next_room:
+				_travel_to_room(_next_room)
+			elif _held_target != Vector2.INF:
+				_walk(_route(_held_target), _arrive_state)
+			else:
+				_enter_state(_arrive_state)
+		State.WANDER, State.IDLE, State.WALK_TO_PLOT, State.WALK_TO_BASKET:
+			_enter_state(_held_state)
+		State.ROAM:
+			_path = _route(_store_point())
+			_wait_left = _idle_time * randf_range(0.5, 1.5)
+			state = State.ROAM
+		State.ON_CALL:
+			_go_on_call()
+		State.AT_STATION:
+			if is_instance_valid(_station):
+				_walk(_route(_station.global_position + STATION_STAND_OFFSET), State.AT_STATION)
+			else:
+				_resume()
+		_:
+			state = _held_state
+			_wait_left = 0.5
+	_update_action_bubble()
 
 
 func _rect_center(rect: Control) -> Vector2:

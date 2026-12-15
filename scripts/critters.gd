@@ -8,18 +8,21 @@ extends RefCounted
 ## room_id -> list of [patch rect, pigeon count]
 const PIGEON_PATCHES := {
 	&"store": [
-		[Rect2(620, 24, 14, 340), 2],  # sidewalk, beside the foot traffic
-		[Rect2(428, 268, 132, 100), 2],  # the yard round the barrels
+		[Rect2(860, 24, 14, 470), 3],  # sidewalk, beside the foot traffic
+		[Rect2(572, 352, 248, 140), 3],  # the yard round the barrels
 	],
 	&"garden": [
-		[Rect2(24, 208, 180, 18), 2],  # stone path along the bottom hedge, left of the stairs
-		[Rect2(240, 208, 180, 18), 1],  # and right of them
-		[Rect2(452, 60, 18, 40), 1],  # by the right-hand hedge
+		[Rect2(24, 308, 240, 20), 2],  # the path along the foot of the hill, left of the stairs
+		[Rect2(300, 308, 260, 20), 2],  # and right of them
+		[Rect2(600, 212, 220, 36), 1],  # on the way out to the store
+		[Rect2(40, 448, 500, 14), 2],  # along the bottom hedge, below the meadow
+		[Rect2(600, 250, 220, 50), 1],  # the ruined field
 	],
 }
-const BEE_COUNT := 4
-## Where the garden's bees may roam when not at a plot (garden coords).
-const BEE_AREA := Rect2(40, 110, 380, 120)
+const BEE_COUNT := 8
+## Where the garden's bees may roam when not at a plot (garden coords):
+## the lowest terrace and the meadow.
+const BEE_AREA := Rect2(40, 190, 520, 260)
 
 
 static func populate(rooms: Dictionary) -> void:

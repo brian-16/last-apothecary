@@ -50,6 +50,8 @@ const EXTRAS: Array[Array] = [
 	["Left click (Cauldron / Forge)", "Open its book: queue, Auto, worker, Sell"],
 	["Left click (other furniture)", "Show a Sell button over it (33% of its price back)"],
 	["Left click (a worker)", "Open its menu: change its job, or fire it"],
+	["Hold and drag (a worker)", "Pick up an idle or walking worker and set it down elsewhere"],
+	["< > / tabs (End of Day)", "Switch between the Summary and the per-worker breakdown"],
 	["Left click (a customer)", "Show a Hire button (waiting, or just paid); click it to hire"],
 ]
 

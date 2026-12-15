@@ -11,6 +11,8 @@ The same list is printed to the Godot console when the game starts
 | H | Hire the customer waiting in line next to you (50 gold) |
 | Left click on a waiting customer (or one walking out after paying) | Pops a Hire button over their head (from anywhere); click it to hire them |
 | Left click on a worker | Opens its menu: change its job (Garden / Brewer / Fuser / Server) or Fire it |
+| Hold and drag a worker | Picks up an idle or walking worker; let go to set it down there (it carries on from the new spot) |
+| < > / Summary / Workers (End of Day) | Switch between the day's totals and each worker's breakdown (served and gold, potions and seeds made, herbs harvested and planted) |
 | Left click on a Cauldron / Seed Forge | Opens its book: queue a recipe, Auto on/off, post a worker there (< >), Sell |
 | Left click on other furniture | Pops a Sell button over it: sell it back for 33% of its price |
 | Left drag on furniture | Pick up a Cauldron, Seed Forge, Display Shelf, Counter or Harvest Basket and drop it somewhere else (right click / Esc puts it back; R turns a counter round) |

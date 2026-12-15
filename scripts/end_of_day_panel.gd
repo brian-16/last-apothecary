@@ -8,6 +8,12 @@ extends CanvasLayer
 ## the shop's star rating out of 5. The game keeps running; Close (or
 ## the next morning) hides it. Updates live while open, so late sales in the
 ## evening still count.
+##
+## A second page (the Workers tab, or the < > arrows) breaks the day down
+## per worker from Ledger.worker_lines: Servers (customers served, gold
+## brought in with tips), Brewers & Fusers (potions brewed / seeds fused,
+## lucky batches) and Gardeners (herbs harvested, beds planted), grouped
+## by each worker's job, scrolling when the staff is long.
 
 const WINDOW := Rect2(130, 24, 220, 0)  # height fits the content
 
@@ -19,6 +25,17 @@ var _merchant_row: Control
 var _net: Label
 var _satisfaction_detail: Label
 var _day := 0
+var _page := 0
+var _pages: Array[Control] = []
+var _tabs: Array[Button] = []
+var _worker_list: VBoxContainer
+var _window: PanelContainer
+
+const PAGE_NAMES: Array[String] = ["Summary", "Workers"]
+## Height of the Workers page's scroll area.
+const WORKERS_HEIGHT := 170.0
+## Job -> group heading, in the order the groups are listed.
+const GROUPS := [[["Server"], "Servers"], [["Brewer", "Fuser"], "Brewers & Fusers"], [["Garden"], "Gardeners"]]
 
 
 func _ready() -> void:
@@ -39,8 +56,21 @@ func close() -> void:
 	visible = false
 
 
+## Shows page 0 (Summary) or 1 (Workers).
+func show_page(index: int) -> void:
+	_page = wrapi(index, 0, _pages.size())
+	for i in _pages.size():
+		_pages[i].visible = i == _page
+		_tabs[i].disabled = i == _page  # the open tab reads as pressed in
+	if visible:
+		refresh()
+	if _window:
+		_window.reset_size.call_deferred()
+
+
 func _build() -> void:
 	var window := PanelContainer.new()
+	_window = window
 	window.position = WINDOW.position
 	window.size = WINDOW.size
 	window.add_theme_stylebox_override("panel", UiKit.panel("panel_window", Vector4(12, 8, 12, 8)))
@@ -50,10 +80,27 @@ func _build() -> void:
 	window.add_child(column)
 	_day_label = UiKit.heading("End of Day")
 	column.add_child(_day_label)
+	var tab_row := HBoxContainer.new()
+	tab_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tab_row.add_theme_constant_override("separation", 3)
+	column.add_child(tab_row)
+	var back := UiKit.button("<", Vector2(16, 16))
+	back.pressed.connect(func() -> void: show_page(_page - 1))
+	tab_row.add_child(back)
+	for i in PAGE_NAMES.size():
+		var tab := UiKit.button(PAGE_NAMES[i], Vector2(60, 16))
+		tab.pressed.connect(show_page.bind(i))
+		tab_row.add_child(tab)
+		_tabs.append(tab)
+	var forward := UiKit.button(">", Vector2(16, 16))
+	forward.pressed.connect(func() -> void: show_page(_page + 1))
+	tab_row.add_child(forward)
 	column.add_child(UiKit.rule(196))
 	var body := PanelContainer.new()
 	body.add_theme_stylebox_override("panel", UiKit.panel("panel_inset", Vector4(8, 4, 8, 4)))
 	column.add_child(body)
+	_pages.append(body)
+	column.add_child(_build_workers_page())
 	var list := VBoxContainer.new()
 	list.add_theme_constant_override("separation", 2)
 	body.add_child(list)
@@ -88,6 +135,89 @@ func _build() -> void:
 	var close_button := UiKit.button("Close", Vector2(56, 16))
 	close_button.pressed.connect(close)
 	bottom.add_child(close_button)
+	show_page(0)
+
+
+func _build_workers_page() -> Control:
+	var body := PanelContainer.new()
+	body.add_theme_stylebox_override("panel", UiKit.panel("panel_inset", Vector4(6, 4, 4, 4)))
+	_pages.append(body)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, WORKERS_HEIGHT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(scroll)
+	_worker_list = VBoxContainer.new()
+	_worker_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_worker_list.add_theme_constant_override("separation", 1)
+	scroll.add_child(_worker_list)
+	return body
+
+
+## Rebuilds the Workers page from today's Ledger lines.
+func _refresh_workers() -> void:
+	for child in _worker_list.get_children():
+		_worker_list.remove_child(child)
+		child.queue_free()
+	var lines := Ledger.worker_lines(get_tree())
+	if lines.is_empty():
+		_worker_list.add_child(UiKit.label("No workers yet - hire one from the Book.", UiKit.INK_LIGHT))
+		return
+	for group: Array in GROUPS:
+		var roles: Array = group[0]
+		var members := lines.filter(func(line: Dictionary) -> bool: return line.role in roles)
+		if members.is_empty():
+			continue
+		if _worker_list.get_child_count() > 0:
+			_worker_list.add_child(UiKit.rule(180))
+		_worker_list.add_child(UiKit.label("%s (%d)" % [group[1], members.size()], Color(0.3, 0.17, 0.07), 10))
+		for line: Dictionary in members:
+			_worker_list.add_child(_worker_row(line))
+
+
+## One worker: portrait, name and job, and what it did today.
+func _worker_row(line: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.add_child(UiKit.icon(WorkersTab.portrait_for(line.look), 16))
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", -3)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	text.add_child(UiKit.label("%s (%s)" % [line.name, line.role]))
+	var stats := UiKit.label(_worker_stats(line), UiKit.GOOD if _did_something(line) else UiKit.INK_LIGHT, 8)
+	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.add_child(stats)
+	return row
+
+
+static func _did_something(line: Dictionary) -> bool:
+	return line.served + line.crafted + line.fused + line.harvested + line.planted > 0
+
+
+## "Served 4 - 52g (6g tips)", "Brewed 5 potions (1 lucky)", ... Its own
+## job's numbers first, then anything else it pitched in with.
+static func _worker_stats(line: Dictionary) -> String:
+	var parts: Dictionary = {}
+	if line.served > 0 or line.role == "Server":
+		parts["Server"] = "Served %d - %dg%s" % [line.served, line.gold,
+			" (%dg tips)" % line.tips if line.tips > 0 else ""]
+	if line.crafted > 0 or line.role == "Brewer":
+		parts["Brewer"] = "Brewed %d potion%s" % [line.crafted, "" if line.crafted == 1 else "s"]
+	if line.fused > 0 or line.role == "Fuser":
+		parts["Fuser"] = "Fused %d seed%s" % [line.fused, "" if line.fused == 1 else "s"]
+	if line.lucky > 0:
+		var key := "Fuser" if parts.has("Fuser") and not parts.has("Brewer") else "Brewer"
+		if parts.has(key):
+			parts[key] += " (%d lucky)" % line.lucky
+	if line.harvested + line.planted > 0 or line.role == "Garden":
+		parts["Garden"] = "Harvested %d, planted %d" % [line.harvested, line.planted]
+	var out: PackedStringArray = []
+	if parts.has(line.role):
+		out.append(parts[line.role])
+	for key: String in parts:
+		if key != line.role:
+			out.append(parts[key])
+	return ", ".join(out) if not out.is_empty() else "Nothing yet"
 
 
 func _add_row(list: VBoxContainer, key: String, text: String) -> Control:
@@ -106,6 +236,8 @@ func _add_row(list: VBoxContainer, key: String, text: String) -> Control:
 
 func refresh() -> void:
 	_day_label.text = "End of Day %d" % _day
+	if _page == 1:
+		_refresh_workers()
 	(_rows.sales as Label).text = "+%dg (%d sold)" % [Ledger.sales, Ledger.sale_count]
 	(_rows.sales as Label).add_theme_color_override("font_color", UiKit.GOOD)
 	(_rows.sold as Label).text = "%d / %d" % [Ledger.regular_sales(), Ledger.lucky_sales]

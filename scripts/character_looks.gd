@@ -94,11 +94,22 @@ static var _half_widths: Dictionary = {}  # look -> float
 static func half_width(look: StringName) -> float:
 	if _half_widths.has(look):
 		return _half_widths[look]
-	var width := 16.0
-	var frame := frames_for(look).get_frame_texture(&"idle_down", 0)
-	if frame:
-		width = frame.get_image().get_used_rect().size.x
-	var half := width * _scale(look).x * CHARACTER_SCALE / 2.0
+	# The widest reach either side of the frame's centre line (the feet)
+	# over every idle and walk frame, so a swinging arm or tail clears too.
+	var reach := 8.0
+	var frames := frames_for(look)
+	for anim: StringName in [&"idle_left", &"idle_right", &"walk_left", &"walk_right"]:
+		if not frames.has_animation(anim):
+			continue
+		for i in frames.get_frame_count(anim):
+			var frame := frames.get_frame_texture(anim, i)
+			if frame == null:
+				continue
+			var used := frame.get_image().get_used_rect()
+			if used.has_area():
+				var centre := frame.get_width() / 2.0
+				reach = maxf(reach, maxf(centre - used.position.x, used.end.x - centre))
+	var half := reach * _scale(look).x * CHARACTER_SCALE
 	_half_widths[look] = half
 	return half
 
@@ -132,12 +143,22 @@ static func is_unlocked(look: StringName, stars: float) -> bool:
 ## unlocked gets at least NEWEST_SHARE of the walk-ins (more if it's a big
 ## tier), so a new tier shows up soon after the shop reaches it.
 const NEWEST_SHARE := 0.3
+## Looks that only turn up now and then once unlocked (the war machines
+## clash with the tavern): RARE_CHANCE of walk-ins, shared between them.
+const RARE_LOOKS: Array[StringName] = [&"military_bot", &"goblin_mech_rider"]
+const RARE_CHANCE := 0.03
 
 static func random_look(stars := 1.0) -> StringName:
+	var rare: Array[StringName] = []
+	for look in RARE_LOOKS:
+		if is_unlocked(look, stars):
+			rare.append(look)
+	if not rare.is_empty() and randf() < RARE_CHANCE:
+		return rare.pick_random()
 	var top := 1.0
 	var pool: Array[StringName] = []
 	for look in all_looks():
-		if is_unlocked(look, stars):
+		if is_unlocked(look, stars) and look not in RARE_LOOKS:
 			pool.append(look)
 			top = maxf(top, min_stars(look))
 	var newest: Array[StringName] = []

@@ -25,7 +25,7 @@ y_sort_enabled = true
 [node name="Store" parent="Rooms" instance=ExtResource("2_store")]
 
 [node name="Garden" parent="Rooms" instance=ExtResource("3_garden")]
-position = Vector2(0, 512)
+position = Vector2(0, 1024)
 
 [node name="Player" parent="." instance=ExtResource("4_player")]
 position = Vector2(120, 135)

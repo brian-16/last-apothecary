@@ -29,6 +29,9 @@ extends Area2D
 ## (Worker.brew_speed); a Lucky one sometimes doubles the batch or turns a
 ## potion Lucky (Lucky.roll_brew), with a floating "x2!" / "Lucky!" over the
 ## station.
+##
+## While the Cauldron brews, hex puffs (HexEffect) rise from its pot, and a
+## ring of them bursts out when the brew is done (gold for a Lucky one).
 
 signal job_started
 signal job_completed
@@ -70,6 +73,14 @@ var _away_time := 0.0
 var _moved_grace := 0.0
 ## Seconds a moved station waits for its worker to arrive.
 const MOVED_GRACE := 8.0
+## Seconds between hex puffs over a brewing Cauldron, and where they rise
+## from (the pot's mouth, relative to the origin).
+const PUFF_EVERY := 0.35
+const PUFF_FROM := Vector2(0, -12)
+## Over 1 so they glow through the store's dim amber tint.
+const PUFF_TINTS: Array[Color] = [Color(1.5, 1.0, 1.9), Color(0.9, 1.8, 1.2), Color(1.8, 1.05, 1.5)]
+const LUCKY_TINT := Color(2.0, 1.7, 0.6)
+var _puff_left := 0.0
 
 ## The potion / seed being made, floating over the station while a job
 ## runs (hidden when idle).
@@ -290,6 +301,14 @@ func _process(delta: float) -> void:
 			_cancel()
 			return
 
+	if config_key == "cauldron":
+		_puff_left -= delta
+		if _puff_left <= 0.0:
+			_puff_left = PUFF_EVERY * randf_range(0.7, 1.3)
+			var jitter := Vector2(randf_range(-6.0, 6.0), randf_range(-3.0, 2.0))
+			HexEffect.spawn(get_parent(), global_position + PUFF_FROM + jitter, PUFF_TINTS.pick_random(),
+					randf_range(0.75, 1.05), randf_range(8.0, 14.0))
+
 	if _elapsed >= _job_time:
 		_complete()
 	else:
@@ -324,12 +343,18 @@ func _complete() -> void:
 		"lucky_potion":
 			print("Lucky %s: a Lucky Potion!" % job_name.to_lower())
 			Lucky.float_text(get_parent(), global_position + Vector2(0, -26), "Lucky!")
+	if config_key == "cauldron":
+		_hex_burst(LUCKY_TINT if luck.luck != "" else PUFF_TINTS[0])
 	var names: PackedStringArray = []
 	for item: String in made:
 		names.append("%d %s" % [made[item], Inventory.display_name(item)])
 	print("%s Complete: %s -> %s" % [job_name, _recipe.get("name", "?"), ", ".join(names)])
 	var rest := made
 	if _occupant is Worker:
+		var count := 0
+		for item: String in made:
+			count += int(made[item])
+		Ledger.record_worker_craft(_occupant, count, config_key == "cauldron", luck.luck != "")
 		rest = (_occupant as Worker).take_products(made)
 	for item: String in rest:
 		if Inventory.is_potion(item):
@@ -339,6 +364,15 @@ func _complete() -> void:
 			Inventory.add(item, rest[item])
 	_release()
 	job_completed.emit()
+
+
+## A finished brew: a ring of hex puffs round the pot.
+func _hex_burst(tint: Color) -> void:
+	HexEffect.spawn(get_parent(), global_position + PUFF_FROM + Vector2(0, -4), tint, 1.5, 12.0)
+	for i in 5:
+		var angle := TAU * i / 5.0 + randf() * 0.4
+		HexEffect.spawn(get_parent(), global_position + PUFF_FROM + Vector2.from_angle(angle) * Vector2(13, 7),
+				tint, 0.85, 8.0)
 
 
 ## Stops the current job (its inputs are lost), e.g. when its worker is

@@ -164,8 +164,13 @@ def build_side_view(name, frames, rates, faces_right) -> None:
 # the first idle frame), and written as strips into generated/ with a
 # mirrored copy for the other side. Characters drawn more than
 # HALVE_ABOVE px tall are halved first (like the Archer). Each tier has a
-# height the look is scaled down to (never up), so bosses stand a little
-# taller than shoppers without filling a doorway.
+# height cap (TIER_HEIGHT, before CHARACTER_SCALE), so bosses stand a little
+# taller than shoppers without filling a doorway. Pixel art scaled by an odd
+# factor drops and doubles rows (it looks chopped, worst next to the
+# counters' straight edges), so a look is only ever drawn at one of
+# CLEAN_SCALES: its sheet as is (x CHARACTER_SCALE, like every other
+# character) or pixel for pixel on screen (0.8 x 1.25 = 1); a look too tall
+# for its cap even 1:1 is halved first.
 #
 # The tool writes scripts/character_roster.gd: frames, offsets, scales,
 # head raises, names and the Stars each look needs (CharacterLooks reads it).
@@ -173,8 +178,13 @@ HALVE_ABOVE = 44
 # tier (min stars) -> drawn height cap (px, before CHARACTER_SCALE)
 TIER_HEIGHT = {1.0: 24, 2.0: 24, 3.0: 24, 4.0: 26, 5.0: 28, 6.0: 30, 7.0: 36}
 
-# Looks drawn at a set scale instead (Santa's sheet draws him small).
-SCALE_OVERRIDE = {"santa": 1.5}
+# Looks drawn at a set scale instead (Santa's sheet draws him small: 1.6
+# x 1.25 = exactly 2 screen px per sheet px).
+SCALE_OVERRIDE = {"santa": 1.6}
+# Allowed sprite scales, largest first (CharacterLooks multiplies by 1.25).
+CLEAN_SCALES = (1.0, 0.8)
+# Screen px per tier-cap px (the cap is in sheet px at CHARACTER_SCALE).
+CHARACTER_SCALE = 1.25
 
 C = "characters/"
 # name -> (display name, min stars, idle (file, w, h, row, count), walk (...), faces_right, fps idle, fps walk)
@@ -227,13 +237,31 @@ def _feet_x(frame: Image.Image) -> float:
     return (min(xs) + max(xs) + 1) / 2.0
 
 
+def _drawn(kinds) -> int:
+    bottom = max(f.getchannel("A").getbbox()[3] for frames in kinds.values() for f in frames)
+    return bottom - min(f.getchannel("A").getbbox()[1] for f in kinds["idle"])
+
+
+def _clean_scale(drawn: int, stars: float) -> float:
+    """The largest clean scale that fits the tier's cap."""
+    cap = TIER_HEIGHT[stars]
+    if drawn <= cap:
+        return CLEAN_SCALES[0]
+    return CLEAN_SCALES[1]
+
+
+def _too_tall(kinds, stars: float) -> bool:
+    """Even drawn 1:1 on screen the look would stand over its cap."""
+    return _drawn(kinds) * CLEAN_SCALES[1] * CHARACTER_SCALE > TIER_HEIGHT[stars] * CHARACTER_SCALE
+
+
 def build_roster() -> None:
     GENERATED.mkdir(exist_ok=True)
     lines = []
     for name, (label, stars, idle, walk, faces_right, fps_idle, fps_walk) in ROSTER.items():
         kinds = {"idle": _cells(idle), "walk": _cells(walk)}
         tall = max(f.getchannel("A").getbbox()[3] - f.getchannel("A").getbbox()[1] for f in kinds["idle"])
-        if tall > HALVE_ABOVE:
+        if tall > HALVE_ABOVE or _too_tall(kinds, stars):
             kinds = {k: [halve(f) for f in frames] for k, frames in kinds.items()}
         cx = _feet_x(kinds["idle"][0])
         union = None
@@ -247,8 +275,7 @@ def build_roster() -> None:
         height += height % 2
         idle_top = min(f.getchannel("A").getbbox()[1] for f in kinds["idle"])
         drawn = union[3] - idle_top
-        scale = min(1.0, TIER_HEIGHT[stars] / drawn)
-        scale = SCALE_OVERRIDE.get(name, max(0.4, round(scale * 20) / 20.0))
+        scale = SCALE_OVERRIDE.get(name, _clean_scale(drawn, stars))
         ext, subs, anims = [], [], []
         for kind, frames in kinds.items():
             strip = Image.new("RGBA", (width * len(frames), height))

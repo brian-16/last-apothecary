@@ -1,14 +1,17 @@
 class_name Garden
 extends Room
 ## The terraced garden: three stepped terraces against the top treeline, one
-## flight of stone stairs up their middle (see tools/build_levels.py). The
+## flight of stone stairs up their middle, a meadow below and a ruined field
+## to the east (see tools/build_levels.py); bigger than the screen, so the
+## camera follows the player round it. The
 ## terrace walls and curbs collide, so workers walk Room.route() paths round
 ## the walls and up the stairs (blocked_cells comes from the generator).
 ##
 ## Plots: the garden starts with a few; the player places more from the
 ## Build menu (can_place_plot / add_plot) on any free soil or grass cell
-## (plantable_cells: not the path, stairs, walls or a prop), one plot per
-## cell. Pressing interact (E) next to an empty plot opens the SeedPopup to
+## (plantable_cells: not the path, stairs, walls, a stone or other clutter),
+## one plot per cell. Grass tufts don't count: a plot laid over one hides
+## it. Pressing interact (E) next to an empty plot opens the SeedPopup to
 ## pick one of the player's seeds for it.
 
 const PLOT_SCENE := preload("res://scenes/Crop.tscn")
@@ -28,6 +31,8 @@ func _ready() -> void:
 	super()
 	for cell in plantable_cells:
 		_plantable[Vector2i(cell)] = true
+	for crop in plots():
+		_hide_tufts(cell_of(crop.global_position + Vector2(8, 8)))
 
 
 func plots() -> Array[Crop]:
@@ -59,7 +64,16 @@ func add_plot(cell: Vector2i) -> Crop:
 	crop.name = "Plot%d" % (_plots.get_child_count() + 1)
 	_plots.add_child(crop)
 	crop.position = Vector2(cell) * CELL
+	_hide_tufts(cell)
 	return crop
+
+
+## Hides the grass tufts standing in a cell (a plot now covers it).
+func _hide_tufts(cell: Vector2i) -> void:
+	for node in get_node("Decor").get_children():
+		var prop := node as Node2D
+		if prop and String(prop.name).begins_with("Tuft") and cell_of(prop.global_position - Vector2(0, 1)) == cell:
+			prop.visible = false
 
 
 ## The empty, unreserved plot nearest the player's feet within reach, or null.

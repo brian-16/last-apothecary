@@ -1,8 +1,8 @@
 extends Node2D
 ## Owns both rooms (both stay instanced and simulated), the player, the
 ## camera and the door-travel fade. The camera follows the player, kept
-## inside the current room (a room the size of the screen, the garden,
-## stays still; the bigger store scrolls).
+## inside the current room (both rooms are bigger than the screen and
+## scroll; the garden sits well below the store so they never overlap).
 
 @onready var _player: Player = $Player
 @onready var _camera: Camera2D = $Camera2D

@@ -133,6 +133,44 @@ func random_open_point(area: Rect2) -> Vector2:
 	return to_global(_grid.get_point_position(cells.pick_random()) + jitter)
 
 
+## A spot (global, a cell's waypoint exactly) for an idle stroll inside
+## the global rect: an open cell whose four neighbours are open too (so
+## the walker isn't brushing a wall or furniture corner when it stops),
+## that can be reached from `from` and is at least min_dist away. Falls
+## back to random_open_point if nowhere fits.
+func random_roam_point(area: Rect2, from: Vector2, min_dist := 0.0) -> Vector2:
+	var cells: Array[Vector2i] = []
+	var a := cell_of(area.position)
+	var b := cell_of(area.end)
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var cell := Vector2i(x, y)
+			if _roomy(cell):
+				cells.append(cell)
+	cells.shuffle()
+	var start := _open_cell(cell_of(from))
+	for cell in cells:
+		var point := to_global(_grid.get_point_position(cell))
+		if point.distance_to(from) < min_dist:
+			continue
+		var steps := _grid.get_id_path(start, cell)
+		if not steps.is_empty() and steps[-1] == cell:
+			return point
+	return random_open_point(area)
+
+
+## The open floor point (a cell's waypoint) nearest a global point.
+func nearest_open_point(global_point: Vector2) -> Vector2:
+	return to_global(_grid.get_point_position(_open_cell(cell_of(global_point))))
+
+
+func _roomy(cell: Vector2i) -> bool:
+	for c in [cell, cell + Vector2i.LEFT, cell + Vector2i.RIGHT, cell + Vector2i.UP, cell + Vector2i.DOWN]:
+		if not _grid.is_in_boundsv(c) or _grid.is_point_solid(c):
+			return false
+	return true
+
+
 ## The cell (room grid coordinates) under a global point, clamped to the room.
 func cell_of(global_point: Vector2) -> Vector2i:
 	var p := to_local(global_point)
