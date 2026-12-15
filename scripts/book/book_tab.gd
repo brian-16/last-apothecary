@@ -90,6 +90,22 @@ static func hint(text: String) -> Label:
 	return l
 
 
+## A list that scrolls when it outgrows the page: it takes the page's free
+## height (like spacer() would) and rows go in the returned VBox. Long
+## lists (recipes, seeds, herbs, potions) stay on the page this way.
+static func scroll_list(page: VBoxContainer) -> VBoxContainer:
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	page.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", page.get_theme_constant("separation"))
+	scroll.add_child(list)
+	return list
+
+
 ## Empty space that pushes what follows to the bottom of the page.
 static func spacer() -> Control:
 	var c := Control.new()

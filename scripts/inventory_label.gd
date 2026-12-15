@@ -16,7 +16,9 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
-	text = "Gold: %d | Seeds: %d" % [Inventory.count("gold"), Inventory.count("seed")]
+	var shown := "Gold: %d | Seeds: %d" % [Inventory.count("gold"), Inventory.count("seed")]
+	if text != shown:
+		text = shown
 
 
 ## Where the "Gold: N" part of the text is on screen (coins fly there).

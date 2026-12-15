@@ -79,7 +79,7 @@ static func restock(seed_id: String) -> int:
 		return 0
 	var bought := buy(seed_id, n)
 	if bought > 0:
-		print("Auto-buy: %d %s (now %d, %dg left)" % [
+		Config.log_event("Auto-buy: %d %s (now %d, %dg left)" % [
 			bought, Inventory.display_name(seed_id), Inventory.count(seed_id), Inventory.count("gold")])
 	return bought
 

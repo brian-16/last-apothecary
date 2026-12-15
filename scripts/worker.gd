@@ -121,6 +121,9 @@ const HELP_RANGE := 64.0
 ## Seconds a Gardener holds up the herb it just picked (its bubble) before
 ## pulling a seed to replant the bed.
 const HARVESTED_SHOW_TIME := 0.6
+## Seconds between tugs (a jiggle and a few leaf bits, HarvestEffect) while
+## harvesting.
+const TUG_EVERY := 0.45
 ## Seconds a Brewer / Fuser stands at a station with nothing to make before
 ## strolling about the store.
 const STATION_IDLE_ROAM := 4.0
@@ -132,6 +135,23 @@ const SERVER_ROAM_CHANCE := 0.5
 ## them, shared by all workers so they spread out.
 static var _plot_claims: Dictionary = {}
 static var _serve_claims: Dictionary = {}
+## How often (s) a worker re-checks for work it could break off to do (a
+## ripe plot, a customer to help) - not every frame, so a big staff stays
+## cheap. Each worker starts at a random point in the cycle.
+const THINK_TIME := 0.25
+## Shared per-physics-frame answers every worker would otherwise work out
+## for itself (each scans the whole staff): herb id -> herbs gardeners are
+## bringing in, and whether a Server is free.
+static var _incoming_frame := -1
+static var _incoming: Dictionary = {}
+static var _server_free_frame := -1
+static var _server_free := false
+## Seed choice inputs (stations' herb demand, beds per herb), shared by all
+## gardeners for SEED_INFO_TIME seconds.
+const SEED_INFO_TIME := 0.5
+static var _seed_info_at := -1000.0
+static var _seed_demand: Dictionary = {}
+static var _seed_planted: Dictionary = {}
 
 ## Parent node whose Crop children are the plots (found if unset).
 @export var plots: Node
@@ -167,9 +187,11 @@ var _next_room: Room  # entered when a TRAVEL path ends, if set
 var _via_door: Door  # the doorway that TRAVEL path leads through
 var _arrive_state: State = State.IDLE  # entered when a same-room TRAVEL ends
 var _wait_left := 0.0
+var _think_left := randf() * THINK_TIME
 var _stuck_time := 0.0
 var _plot: Crop
 var _job: Job = Job.NONE
+var _tug_left := 0.0
 var _carrying := ""  # herb type picked at the last harvest
 var _basket: HarvestBasket  # basket being walked to with the harvest
 var _basket_target := Vector2.ZERO  # its drop point when the walk began
@@ -235,12 +257,12 @@ func set_assignment(value: Assignment) -> void:
 		return
 	assignment = value
 	_update_label()
-	print("Worker%s is now: %s" % [" (%s)" % trait_name if trait_name != "" else "", assignment_name])
+	Config.log_event("Worker%s is now: %s" % [" (%s)" % trait_name if trait_name != "" else "", assignment_name])
 	var task := _current_task()
 	if task != "":
 		# Each task ends by picking the next one (_resume / _choose_task /
 		# AT_STATION), which follows the new assignment.
-		print("  (finishing %s first)" % task)
+		Config.log_event("  (finishing %s first)" % task)
 		return
 	_resume()
 
@@ -260,7 +282,7 @@ func post_to(station: Station) -> void:
 		station.assigned_worker = self
 		if is_instance_valid(old):
 			old.refresh_station()
-	print("%s is posted at %s" % [_who(), station.name])
+	Config.log_event("%s is posted at %s" % [_who(), station.name])
 	if assignment != job:
 		set_assignment(job as Assignment)
 	else:
@@ -299,7 +321,7 @@ func on_furniture_moved(node: Node2D) -> void:
 	var walking := state == State.TRAVEL and _next_room == null
 	if node == _station or node == occupied_station:
 		if state == State.AT_STATION or (walking and _arrive_state == State.AT_STATION):
-			print("%s follows %s to its new spot" % [_who(), node.name])
+			Config.log_event("%s follows %s to its new spot" % [_who(), node.name])
 			_walk(_route(_station.global_position + STATION_STAND_OFFSET), State.AT_STATION)
 	elif node == _shelf and walking:
 		_walk(_route(_shelf.stand_position()), _arrive_state)
@@ -329,7 +351,7 @@ func on_furniture_removed(node: Node2D) -> void:
 ## Lets the worker go: whatever it holds goes back (potions to a table,
 ## claims released) and it leaves the game.
 func fire() -> void:
-	print("Fired %s (%s)" % [_who(), CharacterLooks.display_name(look)])
+	Config.log_event("Fired %s (%s)" % [_who(), CharacterLooks.display_name(look)])
 	if occupied_station:
 		occupied_station.cancel_job()
 	_leave_station()
@@ -495,15 +517,21 @@ func _route(to: Vector2) -> Array[Vector2]:
 # --- Per frame -------------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
+	_think_left -= delta
+	var think := _think_left <= 0.0
+	if think:
+		_think_left += THINK_TIME
+		if _think_left <= 0.0:
+			_think_left = THINK_TIME
 	match state:
 		State.IDLE:
 			_wait_left -= delta
-			if _has_job():
+			if think and _has_job():
 				_choose_task()
 			elif _wait_left <= 0.0:
 				_enter_state(State.WANDER)
 		State.WANDER:
-			if _has_job():
+			if think and _has_job():
 				_choose_task()
 			elif _follow_path():
 				_enter_state(State.IDLE)
@@ -518,10 +546,16 @@ func _physics_process(delta: float) -> void:
 				_choose_task()
 		State.HARVEST:
 			_wait_left -= delta
+			_tug_left -= delta
+			if _tug_left <= 0.0 and _wait_left > 0.2:
+				_tug_left = TUG_EVERY
+				_plot.tug()
+				HarvestEffect.leaves(get_parent(), _rect_center(_plot) + Vector2(0, 5))
 			if _wait_left <= 0.0:
+				HarvestEffect.burst(get_parent(), _rect_center(_plot), _icon_of(_plot.herb), _plot.plant_texture())
 				_carrying = _plot.harvest()
 				Ledger.record_worker_harvest(self)
-				print("Worker harvested %s from %s" % [_carrying, _plot.name])
+				Config.log_event("Worker harvested %s from %s" % [_carrying, _plot.name])
 				_enter_state(State.HARVESTED)
 		State.HARVESTED:
 			_wait_left -= delta
@@ -552,14 +586,14 @@ func _physics_process(delta: float) -> void:
 			if _wait_left <= 0.0:
 				_choose_task()
 		State.TRAVEL:
-			_travel()
+			_travel(think)
 		State.AT_STATION:
-			if not _try_help_serve():
+			if not (think and _try_help_serve()):
 				_work_station(delta)
 		State.ON_CALL:
-			_on_call(delta)
+			_on_call(delta, think)
 		State.ROAM:
-			_roam(delta)
+			_roam(delta, think)
 		State.TAKE_POTION:
 			_wait_left -= delta
 			if not _customer_in_line():
@@ -583,7 +617,7 @@ func _physics_process(delta: float) -> void:
 		State.HELD:
 			velocity = Vector2.ZERO
 		State.WAIT_SHELF:
-			if _try_help_serve():
+			if think and _try_help_serve():
 				return
 			_wait_left -= delta
 			if _wait_left <= 0.0:
@@ -595,11 +629,11 @@ func _physics_process(delta: float) -> void:
 	_update_animation()
 
 
-func _travel() -> void:
+func _travel(think := true) -> void:
 	if _customer != null and not _customer_in_line():
 		_after_serving()  # they left before we got there
 		return
-	if _try_help_serve():
+	if think and _try_help_serve():
 		return
 	if _follow_path():
 		if _next_room:
@@ -626,6 +660,7 @@ func _enter_state(new_state: State) -> void:
 			_facing = "right"  # towards the plot
 		State.HARVEST:
 			_wait_left = _harvest_time
+			_tug_left = TUG_EVERY / 2.0
 			_facing = "right"
 		State.HARVESTED:
 			_wait_left = HARVESTED_SHOW_TIME
@@ -635,7 +670,7 @@ func _enter_state(new_state: State) -> void:
 			_release_plot()
 			_basket = HarvestBasket.nearest(get_tree(), global_position)
 			if _basket == null:
-				print("Worker has no basket for its %s - waiting with it" % _carrying)
+				Config.log_event("Worker has no basket for its %s - waiting with it" % _carrying)
 				state = State.WAIT_BASKET
 				_wait_left = 0.5
 			else:
@@ -683,7 +718,7 @@ func _choose_task() -> void:
 			if _plot.can_reserve():  # an empty bed: grab a seed for it
 				var seed_id := _seed_to_plant()
 				_plot.reserve(seed_id, false)  # carried over in hand (bubble)
-				print("%s grabs a %s for %s" % [_who(), Inventory.display_name(seed_id), _plot.name])
+				Config.log_event("%s grabs a %s for %s" % [_who(), Inventory.display_name(seed_id), _plot.name])
 	if _job == Job.NONE:
 		_enter_state(State.WANDER)
 		return
@@ -701,10 +736,10 @@ func _start_replant() -> void:
 		return
 	var seed_id := _seed_to_plant()
 	if seed_id == "" or not _plot.reserve(seed_id, false):
-		print("%s has no seed to replant %s - off to the basket" % [_who(), _plot.name])
+		Config.log_event("%s has no seed to replant %s - off to the basket" % [_who(), _plot.name])
 		_enter_state(State.WALK_TO_BASKET)
 		return
-	print("%s pulls a %s to replant %s" % [_who(), Inventory.display_name(seed_id), _plot.name])
+	Config.log_event("%s pulls a %s to replant %s" % [_who(), Inventory.display_name(seed_id), _plot.name])
 	_enter_state(State.REPLANT)
 
 
@@ -720,7 +755,7 @@ func _plant() -> void:
 		herb = Inventory.random_type(Inventory.HERB)
 	_plot.plant(herb)
 	Ledger.record_worker_plant(self)
-	print("Worker planted %s in %s (%s)" % [herb, _plot.name, seed_name])
+	Config.log_event("Worker planted %s in %s (%s)" % [herb, _plot.name, seed_name])
 
 
 ## The seed in hand falls from over the worker's head into the bed.
@@ -778,20 +813,32 @@ func _herb_full(herb: String) -> bool:
 	return herb != "" and Inventory.count(herb) + _herbs_incoming(herb) >= Inventory.herb_cap()
 
 
-## Herbs of a type gardeners are harvesting or carrying to a basket.
+## Herbs of a type other gardeners are harvesting or carrying to a basket.
+## The whole staff's totals are worked out once per physics frame.
 func _herbs_incoming(herb: String) -> int:
-	var n := 0
-	for node in get_tree().get_nodes_in_group("workers"):
-		var w := node as Worker
-		if w == self or w.is_queued_for_deletion():
-			continue
-		if w.state in [State.HARVESTED, State.REPLANT, State.WALK_TO_BASKET, State.WAIT_BASKET] \
-				and w._carrying == herb:
-			n += w._herbs_per_trip
-		elif w._job == Job.HARVEST and is_instance_valid(w._plot) and w._plot.herb == herb \
-				and w.state in [State.WALK_TO_PLOT, State.HARVEST]:
-			n += w._herbs_per_trip
+	var frame := Engine.get_physics_frames()
+	if _incoming_frame != frame:
+		_incoming_frame = frame
+		_incoming = {}
+		for node in get_tree().get_nodes_in_group("workers"):
+			var w := node as Worker
+			if not w.is_queued_for_deletion():
+				var carried := w._incoming_herb()
+				if carried != "":
+					_incoming[carried] = int(_incoming.get(carried, 0)) + w._herbs_per_trip
+	var n := int(_incoming.get(herb, 0))
+	if _incoming_herb() == herb:
+		n -= _herbs_per_trip  # not counting itself
 	return n
+
+
+## The herb this worker is harvesting or carrying to a basket, or "".
+func _incoming_herb() -> String:
+	if state in [State.HARVESTED, State.REPLANT, State.WALK_TO_BASKET, State.WAIT_BASKET]:
+		return _carrying
+	if _job == Job.HARVEST and is_instance_valid(_plot) and state in [State.WALK_TO_PLOT, State.HARVEST]:
+		return _plot.herb
+	return ""
 
 
 ## A demanded herb stops jumping the line once this many per unit the
@@ -806,8 +853,13 @@ const DEMAND_CAP := 12
 ##  2. otherwise a balanced mix: the herb with the fewest beds growing it
 ##     (then the fewest in stock), so no single seed takes every bed.
 func _seed_to_plant() -> String:
-	var demand := Station.herb_demand(get_tree())
-	var planted := _planted_counts()
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _seed_info_at > SEED_INFO_TIME:
+		_seed_info_at = now
+		_seed_demand = Station.herb_demand(get_tree())
+		_seed_planted = _planted_counts()
+	var demand := _seed_demand
+	var planted := _seed_planted
 	var best := ""
 	var best_wanted := false
 	var best_score := INF
@@ -929,7 +981,7 @@ func _work_station(delta: float) -> void:
 		return
 	_idle_for += _station_retry_time
 	if _idle_for >= STATION_IDLE_ROAM and get_parent() == _store:
-		print("%s has nothing to make - strolling about" % _who())
+		Config.log_event("%s has nothing to make - strolling about" % _who())
 		_start_roam()
 
 
@@ -954,7 +1006,7 @@ func _deliver() -> void:
 	_shelf = PotionDisplay.nearest_accepting(get_tree(), global_position, _potions[0])
 	if _shelf == null:
 		if state != State.WAIT_SHELF:
-			print("%s holds its %s - every display table already shows two kinds" % [
+			Config.log_event("%s holds its %s - every display table already shows two kinds" % [
 				_who(), Inventory.display_name(_potions[0])])
 		_path.clear()
 		velocity = Vector2.ZERO
@@ -986,7 +1038,7 @@ func _stock_shelf() -> void:
 		else:
 			left.append(id)
 	if not placed.is_empty():
-		print("%s put %s on the shelf (%d on display)" % [
+		Config.log_event("%s put %s on the shelf (%d on display)" % [
 			_who(), ", ".join(placed), Inventory.count(Inventory.POTION)])
 	_potions = left
 	_shelf = null
@@ -1107,8 +1159,8 @@ func _go_on_call() -> void:
 
 ## On call: serve anyone at the front of a line at once; now and then
 ## stroll over to another counter.
-func _on_call(delta: float) -> void:
-	if _try_serve(0.0):
+func _on_call(delta: float, think := true) -> void:
+	if think and _try_serve(0.0):
 		return
 	_wait_left -= delta
 	if _wait_left <= 0.0:
@@ -1137,14 +1189,14 @@ func _start_roam() -> void:
 ## Roaming: walk to a spot, linger, pick another. Ends when there's work: a
 ## customer to serve (help-serve rules), the station can start a recipe
 ## (Brewer / Fuser), or after a few stops (Server: back on call).
-func _roam(delta: float) -> void:
-	if _try_help_serve():
+func _roam(delta: float, think := true) -> void:
+	if think and _try_help_serve():
 		return
 	_roam_check -= delta
 	if _roam_check <= 0.0:
 		_roam_check = 0.5
 		if _station_has_work():
-			print("%s heads back to its %s" % [_who(), _station.name])
+			Config.log_event("%s heads back to its %s" % [_who(), _station.name])
 			_resume()
 			return
 	if not _follow_path():
@@ -1214,6 +1266,14 @@ func _try_help_serve() -> bool:
 ## True if some Server is in the store and free to take a customer now
 ## (on call, or on its way there, not serving or carrying anything).
 static func server_free(tree: SceneTree) -> bool:
+	var frame := Engine.get_physics_frames()
+	if _server_free_frame != frame:
+		_server_free_frame = frame
+		_server_free = _find_free_server(tree)
+	return _server_free
+
+
+static func _find_free_server(tree: SceneTree) -> bool:
 	for node in tree.get_nodes_in_group("workers"):
 		var w := node as Worker
 		if w.assignment != Assignment.SERVER or w.is_queued_for_deletion() or w._customer != null:
@@ -1261,11 +1321,11 @@ func _start_serving(customer: Customer) -> void:
 	_customer = customer
 	_serve_claims[customer] = self
 	if not _potions.is_empty():
-		print("%s takes a potion in hand to a customer at %s" % [_who(), customer.counter.name])
+		Config.log_event("%s takes a potion in hand to a customer at %s" % [_who(), customer.counter.name])
 		_walk(_route(customer.counter.staff_spot_for(look)), State.SERVING)
 		return
 	_shelf = PotionDisplay.nearest_stocked(get_tree(), _serve_point())
-	print("%s fetches a potion from %s for a customer at %s" % [_who(), _shelf.name, customer.counter.name])
+	Config.log_event("%s fetches a potion from %s for a customer at %s" % [_who(), _shelf.name, customer.counter.name])
 	_walk(_route(_shelf.stand_position()), State.TAKE_POTION)
 
 
@@ -1286,7 +1346,7 @@ func _take_potion() -> void:
 	if id == "":
 		_shelf = PotionDisplay.nearest_stocked(get_tree(), _serve_point())
 		if _shelf == null:
-			print("%s found the shelves empty" % _who())
+			Config.log_event("%s found the shelves empty" % _who())
 			_after_serving()
 		else:
 			_walk(_route(_shelf.stand_position()), State.TAKE_POTION)
@@ -1294,7 +1354,7 @@ func _take_potion() -> void:
 	_shelf = null
 	_potions.append(id)
 	_show_carried()
-	print("%s took a %s from the shelf" % [_who(), Inventory.display_name(id)])
+	Config.log_event("%s took a %s from the shelf" % [_who(), Inventory.display_name(id)])
 	_walk(_route(_customer.counter.staff_spot_for(look)), State.SERVING)
 
 
@@ -1414,7 +1474,7 @@ func pick_up() -> void:
 	_sway = _sprite.create_tween().set_loops()
 	_sway.tween_property(_sprite, "rotation", 0.12, 0.35).set_trans(Tween.TRANS_SINE)
 	_sway.tween_property(_sprite, "rotation", -0.12, 0.35).set_trans(Tween.TRANS_SINE)
-	print("Picked up %s" % _who())
+	Config.log_event("Picked up %s" % _who())
 
 
 ## While held: hangs under the mouse (global point), kept inside its room.
@@ -1446,7 +1506,7 @@ func put_down(point: Vector2) -> void:
 		global_position = room.nearest_open_point(point)
 	reset_physics_interpolation()
 	_stuck_time = 0.0
-	print("Put %s down" % _who())
+	Config.log_event("Put %s down" % _who())
 	match _held_state:
 		State.TRAVEL:
 			if _next_room:

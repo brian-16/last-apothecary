@@ -30,7 +30,7 @@ static func sell_one(tree: SceneTree, id: String) -> int:
 	var gold := price_of(id)
 	Inventory.add("gold", gold)
 	Ledger.record_merchant(gold)
-	print("Sold a %s to the merchant for %dg" % [Inventory.display_name(id), gold])
+	Config.log_event("Sold a %s to the merchant for %dg" % [Inventory.display_name(id), gold])
 	return gold
 
 

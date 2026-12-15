@@ -31,11 +31,21 @@ var _pages: Array[Control] = []
 var _tabs: Array[Button] = []
 var _worker_list: VBoxContainer
 var _window: PanelContainer
+## Something changed (gold, stock): refresh at the next REFRESH_TIME tick,
+## not once per change - a busy shop changes stock many times a second.
+var _dirty := false
+var _refresh_left := 0.0
+## What the Workers page was built for (worker ids and jobs, in order); its
+## rows are rebuilt only when that changes, else their numbers update.
+var _workers_key := "?"
+var _stats_labels: Dictionary = {}  # worker id -> stats Label
 
 const PAGE_NAMES: Array[String] = ["Summary", "Workers"]
 ## Height of the Workers page's scroll area.
 const WORKERS_HEIGHT := 170.0
 ## Job -> group heading, in the order the groups are listed.
+## Least time (s) between refreshes while the panel is open.
+const REFRESH_TIME := 0.5
 const GROUPS := [[["Server"], "Servers"], [["Brewer", "Fuser"], "Brewers & Fusers"], [["Garden"], "Gardeners"]]
 ## A worker's day stats: a deep green that reads on the tan page.
 const STATS_INK := Color(0.04, 0.28, 0.08)
@@ -46,12 +56,24 @@ func _ready() -> void:
 	layer = 8
 	_build()
 	visible = false
-	Inventory.changed.connect(func(_i: String, _c: int) -> void: if visible: refresh())
+	Inventory.changed.connect(func(_i: String, _c: int) -> void: _dirty = true)
+
+
+func _process(delta: float) -> void:
+	if not visible:
+		return
+	_refresh_left -= delta
+	if _refresh_left > 0.0:
+		return
+	_refresh_left = REFRESH_TIME
+	if _dirty or _page == 1:  # worker numbers move without a stock change too
+		refresh()
 
 
 func show_for(day: int) -> void:
 	_day = day
 	visible = true
+	_workers_key = "?"
 	refresh()
 
 
@@ -156,12 +178,27 @@ func _build_workers_page() -> Control:
 	return body
 
 
-## Rebuilds the Workers page from today's Ledger lines.
+## Fills the Workers page from today's Ledger lines: rebuilt when the staff
+## or their jobs changed, otherwise just its numbers updated.
 func _refresh_workers() -> void:
+	var lines := Ledger.worker_lines(get_tree())
+	var key := ""
+	for line: Dictionary in lines:
+		var worker := instance_from_id(line.get("id", 0)) as Worker
+		var on_staff := worker != null and is_instance_valid(worker) and not worker.is_queued_for_deletion()
+		key += "%d:%s:%s;" % [line.get("id", 0), line.role, on_staff]
+	if key == _workers_key:
+		for line: Dictionary in lines:
+			var stats := _stats_labels.get(line.get("id", 0)) as Label
+			if stats:
+				stats.text = _worker_stats(line)
+				stats.add_theme_color_override("font_color", STATS_INK if _did_something(line) else UiKit.INK_LIGHT)
+		return
+	_workers_key = key
+	_stats_labels.clear()
 	for child in _worker_list.get_children():
 		_worker_list.remove_child(child)
 		child.queue_free()
-	var lines := Ledger.worker_lines(get_tree())
 	if lines.is_empty():
 		_worker_list.add_child(UiKit.label("No workers yet - hire one from the Book.", UiKit.INK_LIGHT))
 		return
@@ -190,6 +227,7 @@ func _worker_row(line: Dictionary) -> Control:
 	var stats := UiKit.label(_worker_stats(line), STATS_INK if _did_something(line) else UiKit.INK_LIGHT)
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_child(stats)
+	_stats_labels[line.get("id", 0)] = stats
 	var worker := instance_from_id(line.get("id", 0)) as Worker
 	if worker and is_instance_valid(worker) and not worker.is_queued_for_deletion():
 		var fire := UiKit.button("Fire", Vector2(30, 14))
@@ -211,6 +249,7 @@ func _worker_row(line: Dictionary) -> Control:
 func _fire(worker: Worker) -> void:
 	if is_instance_valid(worker) and not worker.is_queued_for_deletion():
 		worker.fire()
+	_workers_key = "?"  # rebuild: its row now says Fired
 	_refresh_workers.call_deferred()
 
 
@@ -259,6 +298,7 @@ func _add_row(list: VBoxContainer, key: String, text: String) -> Control:
 
 
 func refresh() -> void:
+	_dirty = false
 	_day_label.text = "End of Day %d" % _day
 	if _page == 1:
 		_refresh_workers()

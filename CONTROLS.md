@@ -21,6 +21,7 @@ The same list is printed to the Godot console when the game starts
 | Left click / hold on a pigeon | Shoo it off (it flutters away), or hold to pick it up and let go to set it loose |
 | Right click on a Customer Counter | Turn it round: customers line up on the other side (nobody may be in line) |
 | Esc | Pause menu: Settings (master volume, fullscreen) and Controls; pauses the game |
+| M / Map button (top left) | Show / hide the minimap |
 | C | Cycle the nearby worker's job: Garden > Brewer > Fuser > Server |
 | B | Open the Book at the Shop (stations, plots, seeds) |
 | I | Open the Book at Seeds (the seeds and herbs you own) |

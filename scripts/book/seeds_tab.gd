@@ -33,18 +33,18 @@ func _fill(page: VBoxContainer, heading: String, types: Array[Dictionary], empty
 		child.queue_free()
 	page.add_child(UiKit.heading(heading))
 	page.add_child(UiKit.rule(BookUI.PAGE_SIZE.x))
+	var list := scroll_list(page)
 	var shown := 0
 	for type in types:
 		var n := Inventory.count(type.id)
 		if n <= 0:
 			continue
-		var r := row(page)
+		var r := row(list)
 		var box := r.get_child(0) as HBoxContainer
 		box.add_child(UiKit.icon(type.get("icon", "")))
 		box.add_child(fill_label(type.name))
 		box.add_child(UiKit.label("x%d" % n))
 		shown += 1
 	if shown == 0:
-		page.add_child(hint(empty))
-	page.add_child(spacer())
+		list.add_child(hint(empty))
 	page.add_child(hint(footer))

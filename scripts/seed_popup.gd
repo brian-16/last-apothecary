@@ -112,6 +112,6 @@ func _on_row_input(event: InputEvent, seed_id: String) -> void:
 		return
 	var crop := _crop
 	if crop and crop.reserve(seed_id):
-		print("%s reserved for a %s - a garden worker will plant it" % [
+		Config.log_event("%s reserved for a %s - a garden worker will plant it" % [
 			crop.name, Inventory.display_name(seed_id)])
 	close()

@@ -182,8 +182,9 @@ TIER_HEIGHT = {1.0: 24, 2.0: 24, 3.0: 24, 4.0: 26, 5.0: 28, 6.0: 30, 7.0: 36}
 SCALE_OVERRIDE = {}
 # Looks kept at their sheet's full resolution (drawn at a clean scale like
 # the rest, never halved): halving these (box-filtered) smears their
-# detail - the Cacodaemon's eye, the Cyclops's face, Santa's trim.
-NO_HALVE = {"santa", "cyclops", "cacodaemon"}
+# detail - the Cacodaemon's eye, the Cyclops's face, Santa's trim - and
+# shrinks the Goblin King, a boss, to shopper size.
+NO_HALVE = {"santa", "cyclops", "cacodaemon", "goblin_king"}
 # Allowed sprite scales, largest first (CharacterLooks multiplies by 1.25).
 CLEAN_SCALES = (1.0, 0.8)
 # Screen px per tier-cap px (the cap is in sheet px at CHARACTER_SCALE).
@@ -297,10 +298,15 @@ def build_roster() -> None:
         drawn = union[3] - idle_top
         scale = SCALE_OVERRIDE.get(name, _clean_scale(drawn, stars))
         ext, subs, anims = [], [], []
+        reach = 8.0  # widest art reach either side of the cell's centre (CharacterLooks.half_width)
         for kind, frames in kinds.items():
             strip = Image.new("RGBA", (width * len(frames), height))
             for i, f in enumerate(frames):
-                strip.paste(f.crop((round(cx - half), union[3] - height, round(cx - half) + width, union[3])), (i * width, 0))
+                cell = f.crop((round(cx - half), union[3] - height, round(cx - half) + width, union[3]))
+                strip.paste(cell, (i * width, 0))
+                used = cell.getchannel("A").getbbox()
+                if used:
+                    reach = max(reach, width / 2.0 - used[0], used[2] - width / 2.0)
             facing = {"right": strip, "left": Image.new("RGBA", strip.size)}
             for i in range(len(frames)):
                 cell = strip.crop((i * width, 0, i * width + width, height)).transpose(Image.FLIP_LEFT_RIGHT)
@@ -329,7 +335,7 @@ def build_roster() -> None:
         # Feet at the bottom of the cell; CharacterLooks.apply puts them on the origin.
         offset_y = round(WIZARD_FEET_FROM_CENTRE[1] / scale - height / 2.0)
         head = max(0.0, round(drawn * scale - WIZARD_HEIGHT, 1))
-        lines.append((name, label, stars, offset_y, scale, head))
+        lines.append((name, label, stars, offset_y, scale, head, reach))
         print(f"{name:20} cell {width}x{height} drawn {drawn} scale {scale} offset {offset_y} head {head}")
     out = ['class_name CharacterRoster', 'extends RefCounted',
            '## Written by tools/build_characters.py (build_roster): the side-view',
@@ -340,8 +346,12 @@ def build_roster() -> None:
     out += ['}', '', '## Stars the shop needs before this look walks in.', 'const MIN_STARS := {']
     out += [f'\t&"{n}": {s},' for n, l, s, *_ in lines]
     out += ['}', '', 'const OFFSETS := {'] + [f'\t&"{n}": Vector2(0, {o}),' for n, l, s, o, *_ in lines]
-    out += ['}', '', 'const SCALES := {'] + [f'\t&"{n}": Vector2({sc}, {sc}),' for n, l, s, o, sc, h in lines]
-    out += ['}', '', 'const HEAD_RAISE := {'] + [f'\t&"{n}": {h},' for n, l, s, o, sc, h in lines]
+    out += ['}', '', 'const SCALES := {'] + [f'\t&"{n}": Vector2({sc}, {sc}),' for n, l, s, o, sc, h, r in lines]
+    out += ['}', '', 'const HEAD_RAISE := {'] + [f'\t&"{n}": {h},' for n, l, s, o, sc, h, r in lines]
+    out += ['}', '', '## How far each look\'s art reaches either side of its feet (sheet px,',
+            '## over every idle and walk frame), so CharacterLooks.half_width needs no',
+            '## texture readback when a look first walks in.', 'const REACH := {']
+    out += [f'\t&"{n}": {r},' for n, l, s, o, sc, h, r in lines]
     out += ['}', '']
     (ROOT / "scripts" / "character_roster.gd").write_text("\n".join(out), newline="\n")
 

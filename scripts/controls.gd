@@ -26,6 +26,7 @@ const ACTIONS: Array[Array] = [
 const EXTRAS: Array[Array] = [
 	["Tab / B / I / P (book open)", "Turn to that tab (closes the book if it's showing)"],
 	["Esc", "Pause menu: settings and controls (pauses the game)"],
+	["M / Map button", "Show / hide the minimap"],
 	["Esc / X / click outside (book)", "Close the book (the game keeps running behind it)"],
 	["Left click (book tabs)", "Turn to the clicked tab"],
 	["W / S, E (Recipes)", "Select a recipe, brew it yourself (standing at a station)"],

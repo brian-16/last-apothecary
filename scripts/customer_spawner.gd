@@ -19,7 +19,10 @@ extends Node2D
 ## facing the door), Inside (just inside the door), Exit (off the bottom of
 ## the sidewalk); the spawner itself sits off the top. A customer leaves by
 ## the end opposite the one it came from, so foot traffic runs both ways
-## along the street (Customer.exit_point). Inside, customers line up at the
+## along the street (Customer.exit_point). Most walk-ins from the bottom
+## (customers.yard_entry_chance) cut across the back yard instead and come
+## in by the hall's yard doorway (YardFront outside it, YardInside within;
+## Customer.via_yard), going back out the same way. Inside, customers line up at the
 ## store's CustomerCounters (claim_counter_spot).
 
 @export var customer_scene: PackedScene
@@ -44,6 +47,9 @@ var _elapsed := 0.0
 @onready var _door_front: Marker2D = $DoorFront
 @onready var _inside: Marker2D = $Inside
 @onready var _exit: Marker2D = $Exit
+@onready var _yard_front: Marker2D = $YardFront
+@onready var _yard_inside: Marker2D = $YardInside
+var _yard_chance: float
 
 
 func _ready() -> void:
@@ -53,6 +59,7 @@ func _ready() -> void:
 	_rush_chance = Config.get_value("customers.rush_chance", 0.35)
 	_fastest_prestige = Config.get_value("customers.spawn_interval_seven_stars", 0.6)
 	_rush_chance_prestige = Config.get_value("customers.rush_chance_seven_stars", 0.75)
+	_yard_chance = Config.get_value("customers.yard_entry_chance", 0.7)
 
 
 func _process(delta: float) -> void:
@@ -100,17 +107,27 @@ func spawn_customer() -> Customer:
 	customer.walked_out.connect(_on_walked_out)
 	var from_top := randf() < 0.5
 	customer.exit_point = exit_position() if from_top else global_position
+	customer.via_yard = not from_top and randf() < _yard_chance
+	# Placed before it joins the tree, so its _ready can route from there.
+	customer.position = customers_parent.to_local(global_position if from_top else exit_position())
 	customers_parent.add_child(customer)
-	customer.global_position = global_position if from_top else exit_position()
 	return customer
 
 
-func door_front_position() -> Vector2:
-	return _door_front.global_position
+## Where a customer stands outside its way in (the street door, or the
+## yard doorway if via_yard) to see whether the shop is open.
+func door_front_position(via_yard := false) -> Vector2:
+	return (_yard_front if via_yard else _door_front).global_position
 
 
-func inside_position() -> Vector2:
-	return _inside.global_position
+## Just inside the street door (or the yard doorway).
+func inside_position(via_yard := false) -> Vector2:
+	return (_yard_inside if via_yard else _inside).global_position
+
+
+## The sidewalk beside the back yard, where yard customers join the street.
+func yard_sidewalk_position() -> Vector2:
+	return Vector2(_door_front.global_position.x, _yard_front.global_position.y)
 
 
 func exit_position() -> Vector2:
@@ -143,7 +160,7 @@ func release_counter_spot(customer: Customer) -> void:
 
 func _on_walked_out(_customer: Customer, reason: String) -> void:
 	if reason == "door_closed" and not door.closed_manually:
-		print("(No penalty: door closed on schedule)")
+		Config.log_event("(No penalty: door closed on schedule)")
 		return
 	Rating.record_walkout()
 	Ledger.record_walkout()

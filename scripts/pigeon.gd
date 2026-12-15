@@ -145,7 +145,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		_pressed = false
 		if state == State.HELD:
-			print("Let the pigeon go")
+			Config.log_event("Let the pigeon go")
 		flutter_away()
 
 
@@ -156,7 +156,7 @@ func _grab() -> void:
 	state = State.HELD
 	_sprite.play(&"fly")
 	z_index = 10
-	print("Grabbed a pigeon")
+	Config.log_event("Grabbed a pigeon")
 
 
 ## Startled: flaps up and off in an arc to another spot in its patch.

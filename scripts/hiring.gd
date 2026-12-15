@@ -78,7 +78,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		var customer := _nearest_waiting_customer(player.global_position)
 		if customer == null:
-			print("Nobody to hire - stand by a customer waiting at the counter")
+			Config.log_event("Nobody to hire - stand by a customer waiting at the counter")
 		else:
 			hire_customer(customer)
 	elif event.is_action_pressed("assign_worker"):
@@ -131,7 +131,7 @@ func _mouse_world() -> Vector2:
 ## null if hiring isn't possible.
 func hire_customer(customer: Customer) -> Worker:
 	if not Inventory.remove_all({"gold": _cost}):
-		print("Can't hire: need %d gold" % _cost)
+		Config.log_event("Can't hire: need %d gold" % _cost)
 		return null
 	Ledger.record_hire(_cost)
 	var t := _roll_trait()
@@ -147,7 +147,7 @@ func hire_customer(customer: Customer) -> Worker:
 	room.add_child(worker)
 	worker.global_position = spot
 	var who := CharacterLooks.display_name(worker.look)
-	print("Hired %s %s for %d gold - trait: %s - starting job: %s" % [
+	Config.log_event("Hired %s %s for %d gold - trait: %s - starting job: %s" % [
 		"an" if who[0].to_lower() in "aeiou" else "a", who, _cost, _describe(t), worker.assignment_name])
 	return worker
 
@@ -192,7 +192,7 @@ func show_hire_button(customer: Customer) -> void:
 	_popup.add_child(button)
 	_popup.scale = Vector2(0.4, 0.4)
 	_popup.create_tween().tween_property(_popup, "scale", Vector2.ONE, 0.1)
-	print("Hire button over the %s (%dg)" % [CharacterLooks.display_name(customer.look), _cost])
+	Config.log_event("Hire button over the %s (%dg)" % [CharacterLooks.display_name(customer.look), _cost])
 
 
 func hide_hire_button() -> void:

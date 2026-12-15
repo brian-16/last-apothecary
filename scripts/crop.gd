@@ -110,10 +110,25 @@ func plant(herb_id: String) -> void:
 	_set_stage(Stage.SEED)
 
 
+## A worker tugging at the plant: a quick squash-and-stretch jiggle.
+func tug() -> void:
+	var plants := $Plants as Node2D
+	var jiggle := create_tween()
+	jiggle.tween_property(plants, "scale", Vector2(1.15, 0.8), 0.06)
+	jiggle.tween_property(plants, "scale", Vector2(0.9, 1.12), 0.08)
+	jiggle.tween_property(plants, "scale", Vector2.ONE, 0.1)
+
+
+## The ripe plant's texture (for the harvest pop), or null.
+func plant_texture() -> Texture2D:
+	return _plants[0].texture if not _plants.is_empty() else null
+
+
 ## Picks the crop (a worker finished harvesting), leaving the bed empty;
 ## returns the herb type that was growing.
 func harvest() -> String:
 	var picked := herb
+	($Plants as Node2D).scale = Vector2.ONE
 	if picked != "":
 		get_tree().call_group("harvest_feed", "on_harvested", picked)
 	herb = ""

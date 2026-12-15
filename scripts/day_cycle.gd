@@ -109,7 +109,7 @@ func _enter(new_phase: Phase) -> void:
 		if night_end_stars >= _long_morning_stars:
 			_phase_length = maxf(_phase_length, _long_morning_duration)
 	time_left = _phase_length
-	print("Day %d - %s (%.0fs)%s" % [day, phase_name(phase), _phase_length,
+	Config.log_event("Day %d - %s (%.0fs)%s" % [day, phase_name(phase), _phase_length,
 		"  Stars carried over: %.2f" % night_end_stars if phase == Phase.MORNING and night_end_stars >= 0.0 else ""])
 	if phase == Phase.MORNING:
 		Ledger.reset()
@@ -135,5 +135,5 @@ func _pay_wages() -> void:
 	if paid > 0:
 		Inventory.remove_all({"gold": paid})
 	Ledger.record_wages(paid, workers)
-	print("Day Over - Wages Paid: %dg to %d worker(s)%s" % [paid, workers,
+	Config.log_event("Day Over - Wages Paid: %dg to %d worker(s)%s" % [paid, workers,
 		"" if paid == owed else " (short %dg)" % (owed - paid)])

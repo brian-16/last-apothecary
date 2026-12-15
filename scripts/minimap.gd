@@ -7,16 +7,20 @@ extends CanvasLayer
 ## markers sit on top: doorways (amber), the Cauldron and Seed Forge
 ## (violet), display tables (cyan), counters (orange), harvest baskets
 ## (yellow), workers (blue), customers (pink) and the player (a blinking
-## white dot). It never takes the mouse, so it can't get in the way of play.
+## white dot). The map itself never takes the mouse; a small Map button
+## above it (or the M key) hides and shows it, in the Store and the Garden.
 
 ## Padding round the map inside the frame.
 const PAD := 3
 ## Height of the room-name strip above the map.
 const TITLE_HEIGHT := 11
-## Where the frame's top-left corner sits (under the HUD plank, left side).
+## Where the Map toggle button sits (under the HUD plank, left side); the
+## frame hangs just below it.
 const MARGIN := Vector2(4, 20)
-const REBUILD_TIME := 1.5
-const REDRAW_TIME := 0.1
+const BUTTON_SIZE := Vector2(30, 14)
+const FRAME_TOP := BUTTON_SIZE.y + 1
+const REBUILD_TIME := 2.0
+const REDRAW_TIME := 0.15
 
 const DOOR := Color(1.0, 0.72, 0.2)
 const STATION := Color(0.78, 0.45, 1.0)
@@ -31,12 +35,19 @@ const PLAYER_EDGE := Color(0.1, 0.05, 0.02)
 var _main: Node
 var _room: Room  # the room shown
 var _frame: Panel
+var _toggle: Button
+## Shown (the Map button, M). Off skips all the map's work.
+var expanded := true
 var _title: Label
 var _map: TextureRect
 var _view: Control
 var _texture: ImageTexture
 var _tile_colors: Dictionary = {}  # [texture rid, region] -> Color
 var _atlas_images: Dictionary = {}  # texture rid -> Image
+## Room -> its floor colours (PackedColorArray, row by row): tiles never
+## change at runtime, so they are worked out once; a rebuild only re-shades
+## the cells furniture has made solid.
+var _floor_colors: Dictionary = {}
 var _rebuild_left := 0.0
 var _redraw_left := 0.0
 var _time := 0.0
@@ -50,9 +61,16 @@ func _ready() -> void:
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame.add_theme_stylebox_override("panel", UiKit.box("panel_flat", Vector4i(4, 4, 4, 4)))
 	_frame.self_modulate = Color(0.42, 0.3, 0.2, 0.92)
-	_frame.position = MARGIN
+	_frame.position = MARGIN + Vector2(0, FRAME_TOP)
 	_frame.visible = false
 	add_child(_frame)
+	_toggle = UiKit.button("Map", BUTTON_SIZE, 9)
+	_toggle.name = "MapToggle"
+	_toggle.position = MARGIN
+	_toggle.visible = false
+	_toggle.tooltip_text = "Show / hide the minimap (M)"
+	_toggle.pressed.connect(toggle)
+	add_child(_toggle)
 	_title = UiKit.label("", UiKit.BUTTON_TEXT)
 	_title.name = "Title"
 	_title.position = Vector2(PAD, 0)
@@ -72,12 +90,25 @@ func _ready() -> void:
 	_frame.add_child(_view)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key and key.pressed and not key.echo and key.physical_keycode == KEY_M:
+		toggle()
+		get_viewport().set_input_as_handled()
+
+
+## Hides or shows the map (the Map button, M).
+func toggle() -> void:
+	expanded = not expanded
+	_show_room(_current_room())
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	var here := _current_room()
 	if here != _room:
 		_show_room(here)
-	if _room == null:
+	if _room == null or not expanded:
 		return
 	_rebuild_left -= delta
 	if _rebuild_left <= 0.0:
@@ -101,8 +132,10 @@ func _current_room() -> Room:
 
 func _show_room(room: Room) -> void:
 	_room = room
-	_frame.visible = room != null
-	if room == null:
+	_toggle.visible = room != null
+	_toggle.text = "Map" if expanded else "Map +"
+	_frame.visible = room != null and expanded
+	if room == null or not expanded:
 		return
 	_title.text = String(room.room_id).capitalize()
 	var map_size := Vector2(room.cols, room.rows)
@@ -126,18 +159,13 @@ func map_point(global_point: Vector2) -> Variant:
 func _rebuild() -> void:
 	_rebuild_left = REBUILD_TIME
 	var image := Image.create_empty(_room.cols, _room.rows, false, Image.FORMAT_RGBA8)
-	var layers: Array[TileMapLayer] = []
-	for child in _room.get_children():
-		if child is TileMapLayer:
-			layers.append(child)
+	var floor_colors := _floor_of(_room)
+	var i := 0
 	for y in _room.rows:
 		for x in _room.cols:
 			var cell := Vector2i(x, y)
-			var color := Color(0.3, 0.3, 0.3)
-			for tiles in layers:  # later layers (terrace walls) paint over
-				var tile_color: Variant = _tile_color(tiles, cell)
-				if tile_color != null:
-					color = tile_color
+			var color := floor_colors[i]
+			i += 1
 			if not _room.is_cell_open(cell):
 				color = color.darkened(0.45)
 			image.set_pixelv(cell, color)
@@ -146,6 +174,30 @@ func _rebuild() -> void:
 		_map.texture = _texture
 	else:
 		_texture.update(image)
+
+
+## The room's floor colours, one per cell (row by row), worked out once.
+func _floor_of(room: Room) -> PackedColorArray:
+	if _floor_colors.has(room):
+		return _floor_colors[room]
+	var layers: Array[TileMapLayer] = []
+	for child in room.get_children():
+		if child is TileMapLayer:
+			layers.append(child)
+	var colors := PackedColorArray()
+	colors.resize(room.cols * room.rows)
+	var i := 0
+	for y in room.rows:
+		for x in room.cols:
+			var color := Color(0.3, 0.3, 0.3)
+			for tiles in layers:  # later layers (terrace walls) paint over
+				var tile_color: Variant = _tile_color(tiles, Vector2i(x, y))
+				if tile_color != null:
+					color = tile_color
+			colors[i] = color
+			i += 1
+	_floor_colors[room] = colors
+	return colors
 
 
 ## Average colour of the tile drawn in a cell (cached per tile), or null

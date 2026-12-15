@@ -96,22 +96,44 @@ static func half_width(look: StringName) -> float:
 		return _half_widths[look]
 	# The widest reach either side of the frame's centre line (the feet)
 	# over every idle and walk frame, so a swinging arm or tail clears too.
+	# Roster looks have it precomputed (tools/build_characters.py); for the
+	# rest each atlas strip is read back from the GPU once, not every frame.
 	var reach := 8.0
-	var frames := frames_for(look)
-	for anim: StringName in [&"idle_left", &"idle_right", &"walk_left", &"walk_right"]:
-		if not frames.has_animation(anim):
-			continue
-		for i in frames.get_frame_count(anim):
-			var frame := frames.get_frame_texture(anim, i)
-			if frame == null:
+	if CharacterRoster.REACH.has(look):
+		reach = float(CharacterRoster.REACH[look])
+	else:
+		var frames := frames_for(look)
+		var strips := {}  # atlas texture -> Image
+		for anim: StringName in [&"idle_left", &"idle_right", &"walk_left", &"walk_right"]:
+			if not frames.has_animation(anim):
 				continue
-			var used := frame.get_image().get_used_rect()
-			if used.has_area():
-				var centre := frame.get_width() / 2.0
-				reach = maxf(reach, maxf(centre - used.position.x, used.end.x - centre))
+			for i in frames.get_frame_count(anim):
+				var frame := frames.get_frame_texture(anim, i)
+				if frame == null:
+					continue
+				var used := _used_rect(frame, strips)
+				if used.has_area():
+					var centre := frame.get_width() / 2.0
+					reach = maxf(reach, maxf(centre - used.position.x, used.end.x - centre))
 	var half := reach * _scale(look).x * CHARACTER_SCALE
 	_half_widths[look] = half
 	return half
+
+
+## The opaque part of a frame (in the frame's own pixels), reading an
+## AtlasTexture's strip only once per call of half_width.
+static func _used_rect(frame: Texture2D, strips: Dictionary) -> Rect2i:
+	var atlas := frame as AtlasTexture
+	if atlas == null or atlas.atlas == null:
+		return frame.get_image().get_used_rect()
+	if not strips.has(atlas.atlas):
+		strips[atlas.atlas] = atlas.atlas.get_image()
+	var image: Image = strips[atlas.atlas]
+	if image == null:
+		return Rect2i()
+	if image.is_compressed():
+		image.decompress()
+	return image.get_region(Rect2i(atlas.region)).get_used_rect()
 
 
 ## Extra distance a look must keep from something beside it, beyond the

@@ -43,6 +43,9 @@ var satisfied := false
 ## The end of the sidewalk it leaves by (global; set by the spawner: the
 ## end opposite the one it came from).
 var exit_point := Vector2.ZERO
+## Came up the sidewalk from the bottom and cuts across the back yard, in
+## (and later out) by the hall's yard doorway (set by the spawner).
+var via_yard := false
 
 var _speed: float
 var _wait_time: float
@@ -73,7 +76,11 @@ func _ready() -> void:
 	CharacterLooks.apply(_sprite, look)
 	_bubble.position.y -= CharacterLooks.head_raise(look)
 	_room = spawner.get_parent() as Room
-	_path = [spawner.door_front_position()]
+	if via_yard:
+		_path = [spawner.yard_sidewalk_position()]
+		_path.append_array(_room.route(spawner.yard_sidewalk_position(), spawner.door_front_position(true)))
+	else:
+		_path = [spawner.door_front_position()]
 	if exit_point == Vector2.ZERO:
 		exit_point = spawner.exit_position()
 
@@ -231,16 +238,17 @@ func _leave_from_counter() -> void:
 	_bubble.visible = false
 	spawner.release_counter_spot(self)
 	counter = null
-	_path = _route(spawner.inside_position())
-	_path.append_array([spawner.door_front_position(), exit_point])
+	_path = _route(spawner.inside_position(via_yard))
+	_path.append(spawner.door_front_position(via_yard))
+	_path.append_array(_way_out())
 	state = State.LEAVE
 
 
 func _enter() -> void:
 	_bubble.visible = false
-	_path = [spawner.inside_position()]
+	_path = [spawner.inside_position(via_yard)]
 	state = State.ENTER
-	print("Customer (%s) entering" % CharacterLooks.display_name(look))
+	Config.log_event("Customer (%s) entering" % CharacterLooks.display_name(look))
 
 
 func _start_patience() -> void:
@@ -254,7 +262,7 @@ func _tick_patience(delta: float) -> bool:
 	_bubble.visible = _patience_left <= _patience * _bubble_fraction
 	if _patience_left > 0.0:
 		return false
-	print("Customer gave up waiting at the counter")
+	Config.log_event("Customer gave up waiting at the counter")
 	walked_out.emit(self, "impatient")
 	_leave_from_counter()
 	return true
@@ -270,9 +278,18 @@ func _find_line() -> void:
 	_place = counter.place_of(self)
 	_path = _route(counter.spot_for(_place, look))
 	if state != State.IN_LINE:
-		print("Customer in line at %s (place %d, price x%.2f, patience %.0fs)" % [
+		Config.log_event("Customer in line at %s (place %d, price x%.2f, patience %.0fs)" % [
 			counter.name, _place + 1, price_multiplier, _patience_left])
 	state = State.IN_LINE
+
+
+## From outside its way in, back to the sidewalk and off the end of it.
+func _way_out() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if via_yard and _room:
+		out = _room.route(spawner.door_front_position(true), spawner.yard_sidewalk_position())
+	out.append(exit_point)
+	return out
 
 
 func _route(to: Vector2) -> Array[Vector2]:
@@ -283,14 +300,14 @@ func _start_waiting() -> void:
 	_bubble.visible = true
 	_wait_left = _wait_time
 	state = State.WAIT_OUTSIDE
-	print("Customer waiting at closed door")
+	Config.log_event("Customer waiting at closed door")
 
 
 func _leave() -> void:
 	_bubble.visible = false
-	_path = [exit_point]
+	_path = _way_out()
 	state = State.LEAVE
-	print("Customer left (door closed)")
+	Config.log_event("Customer left (door closed)")
 	walked_out.emit(self, "door_closed")
 
 

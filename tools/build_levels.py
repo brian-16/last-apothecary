@@ -115,6 +115,9 @@ STORE_COLS, STORE_ROWS = 56, 32
 STORE_RIGHT_WALL = 52      # col of the street wall (sidewalk to its right)
 STORE_HALL_BOTTOM = 20     # row of the wall under the hall's right part
 STORE_WING_RIGHT = 34      # col of the wing's right wall
+# A doorway in the hall's lower wall, out to the back yard: customers coming
+# up the sidewalk from the bottom often cut across the yard and in this way.
+YARD_DOOR_COLS = (42, 43, 44)
 COUNTER_X = 264            # centre of the counter column (col 16)
 COUNTER_BOTTOMS = (80, 144, 208, 272)
 SHELVES = ((200, 64), (200, 176))
@@ -132,7 +135,8 @@ def store_cells() -> dict:
             yard = x > STORE_WING_RIGHT and y > STORE_HALL_BOTTOM
             if x > STORE_RIGHT_WALL or yard:
                 t = art.STORE_COBBLE
-            elif (x in (0, STORE_RIGHT_WALL) and y in DOOR_ROWS) or (x == 0 and y in WING_DOOR_ROWS):
+            elif ((x in (0, STORE_RIGHT_WALL) and y in DOOR_ROWS) or (x == 0 and y in WING_DOOR_ROWS)
+                  or (y == STORE_HALL_BOTTOM and x in YARD_DOOR_COLS)):
                 t = art.STORE_THRESHOLD
             elif (y == 0 or x in (0, STORE_RIGHT_WALL) or y == STORE_ROWS - 1
                   or (y == STORE_HALL_BOTTOM and x >= STORE_WING_RIGHT)
@@ -320,7 +324,10 @@ def build_store() -> None:
            f'script = {s.res("Script", "res://scripts/customer_spawner.gd")}',
            f'customer_scene = {s.res("PackedScene", "res://scenes/Customer.tscn")}',
            'door = NodePath("../DoorToOutside")', 'customers_parent = NodePath("../Customers")')
-    for name, x, y in (("DoorFront", 0, 151), ("Inside", -56, 151), ("Exit", 0, h + 32)):
+    yard_x = (YARD_DOOR_COLS[0] + YARD_DOOR_COLS[-1] + 1) * 16 // 2 - (side + 16)
+    yard_y = STORE_HALL_BOTTOM * 16 + 16  # spawner sits at y = -16
+    for name, x, y in (("DoorFront", 0, 151), ("Inside", -56, 151), ("Exit", 0, h + 32),
+                       ("YardFront", yard_x, yard_y + 40), ("YardInside", yard_x, yard_y - 28)):
         s.node(f'[node name="{name}" type="Marker2D" parent="CustomerSpawner"]', f"position = Vector2({x}, {y})")
     s.node('[node name="CounterService" type="Node" parent="." '
            'node_paths=PackedStringArray("customers_parent")]',

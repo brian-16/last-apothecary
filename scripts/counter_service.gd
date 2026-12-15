@@ -41,7 +41,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	var shelf := PotionDisplay.nearest_stocked(get_tree(), player.global_position)
 	if shelf == null:
-		print("The display shelves are empty - brew some potions first")
+		Config.log_event("The display shelves are empty - brew some potions first")
 		return
 	sell(customer, "", shelf.take_potion())
 
@@ -61,7 +61,7 @@ func sell(customer: Customer, seller: String, potion: String, worker: Node = nul
 		bonus = lucky_price - price
 		price = lucky_price
 	Inventory.add("gold", price)
-	print("%s sold%s! +%d gold%s" % [Inventory.display_name(potion),
+	Config.log_event("%s sold%s! +%d gold%s" % [Inventory.display_name(potion),
 		" by the %s" % seller if seller != "" else "", price,
 		" (+%d lucky bonus)" % bonus if bonus > 0 else ""])
 	Rating.record_sale()
@@ -72,7 +72,7 @@ func sell(customer: Customer, seller: String, potion: String, worker: Node = nul
 	if tip > 0:
 		Inventory.add("gold", tip)
 		Ledger.record_tip(tip)
-		print("The Lucky %s got a tip! +%d gold" % [seller, tip])
+		Config.log_event("The Lucky %s got a tip! +%d gold" % [seller, tip])
 		Lucky.float_text(customer.get_parent(), customer.head_position() + Vector2(0, -22), "+%d Tip" % tip,
 			Color(0.55, 1.0, 0.6), 0.35)
 	if worker is Worker:

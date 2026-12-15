@@ -29,12 +29,10 @@ func refresh() -> void:
 		return
 	_fill(_left, "Herbs", Inventory.herb_types, "No herbs to sell")
 	_fill(_right, "Potions", Inventory.potion_types, "No potions to sell")
-	_left.add_child(spacer())
 	_left.add_child(hint("A merchant buys at once, for less than a customer pays"))
 	if _message != "":
 		var msg := UiKit.label(_message, UiKit.INK_LIGHT)
 		msg.clip_text = true
-		_right.add_child(spacer())
 		_right.add_child(msg)
 
 
@@ -44,13 +42,14 @@ func _fill(page: VBoxContainer, heading: String, types: Array[Dictionary], empty
 		child.queue_free()
 	page.add_child(UiKit.heading(heading))
 	page.add_child(UiKit.rule(BookUI.PAGE_SIZE.x))
+	var list := scroll_list(page)
 	var shown := 0
 	for type in types:
 		var id: String = type.id
 		var n := Merchant.sellable(book.get_tree(), id)
 		if n <= 0:
 			continue
-		var r := row(page)
+		var r := row(list)
 		var box := r.get_child(0) as HBoxContainer
 		box.add_child(UiKit.icon(type.get("icon", "")))
 		# Short name ("Healing" for Healing Draught) so the row fits; the
@@ -64,7 +63,7 @@ func _fill(page: VBoxContainer, heading: String, types: Array[Dictionary], empty
 		box.add_child(_button("All", _sell.bind(id, n)))
 		shown += 1
 	if shown == 0:
-		page.add_child(hint(empty))
+		list.add_child(hint(empty))
 
 
 func _button(text: String, on_press: Callable) -> Button:

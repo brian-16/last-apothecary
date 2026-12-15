@@ -159,7 +159,7 @@ func start_recipe(recipe: Dictionary, occupant: Node2D) -> bool:
 		return false
 	var inputs: Dictionary = recipe.get("inputs", {})
 	if not Inventory.remove_all(inputs):
-		print("Not enough %s" % Inventory.display_name(Inventory.first_missing(inputs)))
+		Config.log_event("Not enough %s" % Inventory.display_name(Inventory.first_missing(inputs)))
 		return false
 	_recipe = recipe
 	_job_time = float(recipe.get("job_time", 5.0))
@@ -183,12 +183,12 @@ func recipe_by_id(id: String) -> Dictionary:
 func queue_recipe(id: String) -> void:
 	queued_recipe = id
 	auto = false
-	print("%s queued: %s" % [name, recipe_by_id(id).get("name", "nothing")])
+	Config.log_event("%s queued: %s" % [name, recipe_by_id(id).get("name", "nothing")])
 
 
 func set_auto(on: bool) -> void:
 	auto = on
-	print("%s Auto %s" % [name, "ON" if on else "OFF"])
+	Config.log_event("%s Auto %s" % [name, "ON" if on else "OFF"])
 
 
 ## What the worker should start now, or empty to wait: on Auto the most
@@ -324,7 +324,7 @@ func _start(occupant: Node2D) -> void:
 	_bar.visible = true
 	_update_bar()
 	_show_crafting(_recipe)
-	print("%s Started: %s%s (%.1fs)" % [job_name, _recipe.get("name", "?"),
+	Config.log_event("%s Started: %s%s (%.1fs)" % [job_name, _recipe.get("name", "?"),
 		" (by the %s)" % occupant.get("assignment_name") if occupant is Worker else "", _job_time])
 	job_started.emit()
 
@@ -338,17 +338,17 @@ func _complete() -> void:
 	made = luck.made
 	match luck.luck:
 		"double":
-			print("Lucky %s: double batch!" % job_name.to_lower())
+			Config.log_event("Lucky %s: double batch!" % job_name.to_lower())
 			Lucky.float_text(get_parent(), global_position + Vector2(0, -26), "x2!")
 		"lucky_potion":
-			print("Lucky %s: a Lucky Potion!" % job_name.to_lower())
+			Config.log_event("Lucky %s: a Lucky Potion!" % job_name.to_lower())
 			Lucky.float_text(get_parent(), global_position + Vector2(0, -26), "Lucky!")
 	if config_key == "cauldron":
 		_hex_burst(LUCKY_TINT if luck.luck != "" else PUFF_TINTS[0])
 	var names: PackedStringArray = []
 	for item: String in made:
 		names.append("%d %s" % [made[item], Inventory.display_name(item)])
-	print("%s Complete: %s -> %s" % [job_name, _recipe.get("name", "?"), ", ".join(names)])
+	Config.log_event("%s Complete: %s -> %s" % [job_name, _recipe.get("name", "?"), ", ".join(names)])
 	var rest := made
 	if _occupant is Worker:
 		var count := 0
@@ -390,7 +390,7 @@ func relocated() -> void:
 
 ## Inputs were consumed in start_recipe and are not refunded.
 func _cancel() -> void:
-	print("%s Cancelled: %s" % [job_name, _recipe.get("name", "?")])
+	Config.log_event("%s Cancelled: %s" % [job_name, _recipe.get("name", "?")])
 	_release()
 	job_cancelled.emit()
 

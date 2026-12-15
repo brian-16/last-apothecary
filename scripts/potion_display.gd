@@ -118,7 +118,7 @@ static func stock_anywhere(tree: SceneTree, id: String) -> bool:
 		best.add_potion(id)
 		return true
 	waiting.append(id)
-	print("No display table has room for a %s - it waits for a free slot" % Inventory.display_name(id))
+	Config.log_event("No display table has room for a %s - it waits for a free slot" % Inventory.display_name(id))
 	return false
 
 

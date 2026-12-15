@@ -9,11 +9,24 @@ const CONFIG_PATH := "res://data/config.json"
 const RECIPES_PATH := "res://data/recipes.json"
 
 var _data: Dictionary = {}
+## Print the play-by-play event log (who planted what, every customer in
+## line, each sale...)? Off by default (data/config.json debug.log_events):
+## a print costs milliseconds (stdout is synchronous), and a big staff
+## logs many lines a second, which was a large part of the lag in a busy
+## shop. Flip it at runtime to trace things while testing.
+var log_events := false
 
 
 func _ready() -> void:
 	_data = _load(CONFIG_PATH)
 	_data.merge(_load(RECIPES_PATH), true)
+	log_events = bool(get_value("debug.log_events", false))
+
+
+## Logs one play-by-play event line, if log_events is on.
+func log_event(message: String) -> void:
+	if log_events:
+		print(message)
 
 
 func _load(path: String) -> Dictionary:

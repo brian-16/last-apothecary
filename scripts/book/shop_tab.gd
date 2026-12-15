@@ -58,15 +58,15 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 	right.add_child(UiKit.rule(BookUI.PAGE_SIZE.x))
 	if _amount <= 0:
 		_amount = int(Config.get_value("seed_shop.auto_buy_limit", 5))
+	var list := scroll_list(right)
 	for i in Inventory.seed_types.size():
 		var type: Dictionary = Inventory.seed_types[i]
-		var r := row(right, _select_seed.bind(i))
+		var r := row(list, _select_seed.bind(i))
 		var box := r.get_child(0) as HBoxContainer
 		box.add_child(UiKit.icon(type.get("icon", "")))
 		box.add_child(fill_label(type.name))
 		box.add_child(UiKit.label("%dg" % int(type.get("price", 10))))
 		_seed_rows.append(r)
-	right.add_child(spacer())
 	right.add_child(_quantity_row())
 	_auto = CheckBox.new()
 	_auto.text = "Auto-buy"
@@ -155,7 +155,7 @@ func _tint(r: ColorRect, affordable: bool) -> void:
 
 func _say(text: String) -> void:
 	_message.text = text
-	print(text)
+	Config.log_event(text)
 
 
 func _buy_station(index: int) -> void:
@@ -164,7 +164,7 @@ func _buy_station(index: int) -> void:
 	if Inventory.count("gold") < price:
 		_say("Not enough gold for a %s (%dg)" % [STATIONS[index][1], price])
 		return
-	print("Placing: %s (%dg each) - click where they go, then confirm" % [STATIONS[index][1], price])
+	Config.log_event("Placing: %s (%dg each) - click where they go, then confirm" % [STATIONS[index][1], price])
 	book.close()
 	var placement := book.get_tree().get_first_node_in_group("placement") as Placement
 	placement.begin(kind, price)

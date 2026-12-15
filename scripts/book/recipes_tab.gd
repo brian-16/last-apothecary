@@ -49,9 +49,10 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 	left.add_child(UiKit.rule(BookUI.PAGE_SIZE.x))
 	var recipes := _recipes()
 	_selected = clampi(_selected, 0, maxi(recipes.size() - 1, 0))
+	var list := scroll_list(left)
 	for i in recipes.size():
 		var recipe: Dictionary = recipes[i]
-		var r := row(left, _on_row_click.bind(i))
+		var r := row(list, _on_row_click.bind(i))
 		r.mouse_entered.connect(_select.bind(i))
 		var box := r.get_child(0) as HBoxContainer
 		box.add_child(UiKit.icon(_product_icon(recipe)))
@@ -60,7 +61,6 @@ func build(left: VBoxContainer, right: VBoxContainer) -> void:
 		mark.visible = false
 		box.add_child(mark)
 		_rows.append(r)
-	left.add_child(spacer())
 	if station:
 		_build_station_controls(left)
 	else:
@@ -224,7 +224,7 @@ func _brew() -> void:
 		return
 	var occupant := station.book_occupant(book.player())
 	if occupant is Player and not station.has_player():
-		print("Stand at the %s to brew it yourself" % station.name)
+		Config.log_event("Stand at the %s to brew it yourself" % station.name)
 		return
 	if station.start_recipe(recipes[_selected], occupant):
 		book.close()

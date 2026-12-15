@@ -57,6 +57,66 @@
 				"res://assets/free_pixel_farm_crops/crops/x1/tea/tea_stage4_harvest.png"
 			],
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/tea.png"
+		},
+		{
+			"id": "Coffee",
+			"name": "Coffee",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/coffee/coffee_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/coffee/coffee_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/coffee/coffee_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/coffee.png"
+		},
+		{
+			"id": "Grape",
+			"name": "Grape",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/grape/grape_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/grape/grape_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/grape/grape_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/grape.png"
+		},
+		{
+			"id": "Hops",
+			"name": "Hops",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/hops/hops_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/hops/hops_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/hops/hops_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/hops.png"
+		},
+		{
+			"id": "Pineapple",
+			"name": "Pineapple",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/pineapple/pineapple_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/pineapple/pineapple_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/pineapple/pineapple_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/pineapple.png"
+		},
+		{
+			"id": "Rhubarb",
+			"name": "Rhubarb",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/rhubarb/rhubarb_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/rhubarb/rhubarb_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/rhubarb/rhubarb_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/rhubarb.png"
+		},
+		{
+			"id": "Tulip",
+			"name": "Tulip",
+			"stages": [
+				"res://assets/free_pixel_farm_crops/crops/x1/tulip/tulip_stage1_sprout.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/tulip/tulip_stage2_growing.png",
+				"res://assets/free_pixel_farm_crops/crops/x1/tulip/tulip_stage4_harvest.png"
+			],
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/products/tulip.png"
 		}
 	],
 	"seeds": [
@@ -108,6 +168,48 @@
 			"herb": "Tea",
 			"price": 13,
 			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/tea_seeds.png"
+		},
+		{
+			"id": "coffee_seed",
+			"name": "Coffee Seed",
+			"herb": "Coffee",
+			"price": 15,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/coffee_seeds.png"
+		},
+		{
+			"id": "grape_seed",
+			"name": "Grape Seed",
+			"herb": "Grape",
+			"price": 16,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/grape_seeds.png"
+		},
+		{
+			"id": "hops_seed",
+			"name": "Hops Seed",
+			"herb": "Hops",
+			"price": 15,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/hops_seeds.png"
+		},
+		{
+			"id": "pineapple_seed",
+			"name": "Pineapple Seed",
+			"herb": "Pineapple",
+			"price": 17,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/pineapple_seeds.png"
+		},
+		{
+			"id": "rhubarb_seed",
+			"name": "Rhubarb Seed",
+			"herb": "Rhubarb",
+			"price": 15,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/rhubarb_seeds.png"
+		},
+		{
+			"id": "tulip_seed",
+			"name": "Tulip Seed",
+			"herb": "Tulip",
+			"price": 16,
+			"icon": "res://assets/free_pixel_farm_crops/icons/16px/x1/seeds/tulip_seeds.png"
 		}
 	],
 	"potions": [
@@ -152,6 +254,55 @@
 			"name": "Tea Cordial",
 			"price": 28,
 			"icon": "res://assets/potions/potion_teal.png"
+		},
+		{
+			"id": "phoenix_draught",
+			"name": "Phoenix Draught",
+			"price": 58,
+			"tier": 2,
+			"icon": "res://assets/potions/tier2/phoenix_draught.png"
+		},
+		{
+			"id": "midnight_brew",
+			"name": "Midnight Brew",
+			"price": 60,
+			"tier": 2,
+			"icon": "res://assets/potions/tier2/midnight_brew.png"
+		},
+		{
+			"id": "vigor_vial",
+			"name": "Vigor Vial",
+			"price": 52,
+			"tier": 2,
+			"icon": "res://assets/potions/tier2/vigor_vial.png"
+		},
+		{
+			"id": "duality_tonic",
+			"name": "Duality Tonic",
+			"price": 62,
+			"tier": 2,
+			"icon": "res://assets/potions/tier2/duality_tonic.png"
+		},
+		{
+			"id": "tulip_charm",
+			"name": "Tulip Charm",
+			"price": 55,
+			"tier": 2,
+			"icon": "res://assets/potions/tier2/tulip_charm.png"
+		},
+		{
+			"id": "vintners_philter",
+			"name": "Vintner's Philter",
+			"price": 66,
+			"tier": 2,
+			"icon": "res://assets/potions/tier2/vintners_philter.png"
+		},
+		{
+			"id": "golden_ale",
+			"name": "Golden Ale",
+			"price": 64,
+			"tier": 2,
+			"icon": "res://assets/potions/tier2/golden_ale.png"
 		}
 	],
 	"recipes": {
@@ -236,6 +387,97 @@
 					"tea_cordial": 1
 				},
 				"job_time": 5.0
+			},
+			{
+				"id": "phoenix_draught",
+				"name": "Phoenix Draught",
+				"inputs": {
+					"Pineapple": 1,
+					"Ginger": 1,
+					"Bloom": 1
+				},
+				"outputs": {
+					"phoenix_draught": 1
+				},
+				"job_time": 8.0
+			},
+			{
+				"id": "midnight_brew",
+				"name": "Midnight Brew",
+				"inputs": {
+					"Grape": 1,
+					"Lavender": 1,
+					"Tea": 1
+				},
+				"outputs": {
+					"midnight_brew": 1
+				},
+				"job_time": 8.0
+			},
+			{
+				"id": "vigor_vial",
+				"name": "Vigor Vial",
+				"inputs": {
+					"Coffee": 1,
+					"Mint": 1,
+					"Root": 1
+				},
+				"outputs": {
+					"vigor_vial": 1
+				},
+				"job_time": 8.0
+			},
+			{
+				"id": "duality_tonic",
+				"name": "Duality Tonic",
+				"inputs": {
+					"Rhubarb": 1,
+					"Raspberry": 1,
+					"Tea": 1
+				},
+				"outputs": {
+					"duality_tonic": 1
+				},
+				"job_time": 8.0
+			},
+			{
+				"id": "tulip_charm",
+				"name": "Tulip Charm",
+				"inputs": {
+					"Tulip": 1,
+					"Bloom": 1,
+					"Mint": 1
+				},
+				"outputs": {
+					"tulip_charm": 1
+				},
+				"job_time": 8.0
+			},
+			{
+				"id": "vintners_philter",
+				"name": "Vintner's Philter",
+				"inputs": {
+					"Grape": 1,
+					"Hops": 1,
+					"Lavender": 1
+				},
+				"outputs": {
+					"vintners_philter": 1
+				},
+				"job_time": 8.0
+			},
+			{
+				"id": "golden_ale",
+				"name": "Golden Ale",
+				"inputs": {
+					"Hops": 1,
+					"Coffee": 1,
+					"Root": 1
+				},
+				"outputs": {
+					"golden_ale": 1
+				},
+				"job_time": 8.0
 			}
 		],
 		"seed_forge": [
@@ -302,6 +544,72 @@
 				},
 				"outputs": {
 					"tea_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "coffee_seed",
+				"name": "Coffee Seed",
+				"inputs": {
+					"Coffee": 2
+				},
+				"outputs": {
+					"coffee_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "grape_seed",
+				"name": "Grape Seed",
+				"inputs": {
+					"Grape": 2
+				},
+				"outputs": {
+					"grape_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "hops_seed",
+				"name": "Hops Seed",
+				"inputs": {
+					"Hops": 2
+				},
+				"outputs": {
+					"hops_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "pineapple_seed",
+				"name": "Pineapple Seed",
+				"inputs": {
+					"Pineapple": 2
+				},
+				"outputs": {
+					"pineapple_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "rhubarb_seed",
+				"name": "Rhubarb Seed",
+				"inputs": {
+					"Rhubarb": 2
+				},
+				"outputs": {
+					"rhubarb_seed": 1
+				},
+				"job_time": 5.0
+			},
+			{
+				"id": "tulip_seed",
+				"name": "Tulip Seed",
+				"inputs": {
+					"Tulip": 2
+				},
+				"outputs": {
+					"tulip_seed": 1
 				},
 				"job_time": 5.0
 			}

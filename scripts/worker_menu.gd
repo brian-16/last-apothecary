@@ -29,7 +29,7 @@ func open(for_worker: Worker) -> void:
 	visible = true
 	_refresh()
 	_follow()
-	print("Worker menu: %s" % _name.text)
+	Config.log_event("Worker menu: %s" % _name.text)
 
 
 func close() -> void:

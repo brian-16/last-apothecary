@@ -208,7 +208,7 @@ func pending_count() -> int:
 func cancel() -> void:
 	if not is_active():
 		return
-	print("Placement cancelled - %d ghost(s) dropped, nothing paid" % _pending.size())
+	Config.log_event("Placement cancelled - %d ghost(s) dropped, nothing paid" % _pending.size())
 	_end()
 
 
@@ -217,13 +217,13 @@ func confirm() -> void:
 	if not is_active():
 		return
 	if _pending.is_empty():
-		print("Nothing placed yet - click where the %s goes" % _kinds[_kind].label)
+		Config.log_event("Nothing placed yet - click where the %s goes" % _kinds[_kind].label)
 		return
 	var total := _price * _pending.size()
 	if not Inventory.remove_all({"gold": total}):
-		print("Not enough gold - %d %s cost %dg" % [_pending.size(), _plural(), total])
+		Config.log_event("Not enough gold - %d %s cost %dg" % [_pending.size(), _plural(), total])
 		return
-	print("Bought %d %s for %d gold" % [_pending.size(), _plural(), total])
+	Config.log_event("Bought %d %s for %d gold" % [_pending.size(), _plural(), total])
 	Ledger.record_build(total)
 	var cells := _pending.duplicate()
 	var flips: Array[bool] = []
@@ -406,17 +406,17 @@ func _release_ghost(point: Vector2) -> void:
 			_pending[index] = _cell
 			_pending_sprites[index].global_position = _ghost.global_position
 			_pending_sprites[index].flip_h = _ghost.flip_h
-			print("Moved ghost %s #%d to %s" % [_kinds[_kind].label, index + 1, _cell])
+			Config.log_event("Moved ghost %s #%d to %s" % [_kinds[_kind].label, index + 1, _cell])
 		else:
-			print("Can't move the %s ghost there" % _kinds[_kind].label)
+			Config.log_event("Can't move the %s ghost there" % _kinds[_kind].label)
 		_aim(point)
 		return
 	if _valid:
 		_add_pending(_cell)
 	elif not _can_afford_another():
-		print("Not enough gold for another %s" % _kinds[_kind].label)
+		Config.log_event("Not enough gold for another %s" % _kinds[_kind].label)
 	else:
-		print("Can't place the %s there" % _kinds[_kind].label)
+		Config.log_event("Can't place the %s there" % _kinds[_kind].label)
 
 
 ## True if pending ghost `index` may move to a cell (its own old cells
@@ -436,7 +436,7 @@ func _rotate_key(event: InputEvent) -> bool:
 		return false
 	get_viewport().set_input_as_handled()
 	_flip = not _flip
-	print("Counter turned: customers on the %s" % ("left" if _flip else "right"))
+	Config.log_event("Counter turned: customers on the %s" % ("left" if _flip else "right"))
 	if _room:
 		_aim(get_global_mouse_position())
 	return true
@@ -446,7 +446,7 @@ func _rotate_key(event: InputEvent) -> bool:
 ## nobody is in line and its new spots are open and reachable.
 func flip_counter(counter: CustomerCounter) -> bool:
 	if counter.queue_size() > 0:
-		print("Can't turn %s - customers are lined up at it" % counter.name)
+		Config.log_event("Can't turn %s - customers are lined up at it" % counter.name)
 		return false
 	var room := _room_of(counter)
 	var spots := CustomerCounter.spots_at(counter.global_position, not counter.flipped)
@@ -454,10 +454,10 @@ func flip_counter(counter: CustomerCounter) -> bool:
 		var cell := room.cell_of(point)
 		if not room.contains(point) or not room.is_buildable(cell) or not room.is_cell_open(cell) \
 				or not room.is_reachable(room.get_spawn_position(&"garden"), point):
-			print("Can't turn %s - no room on the other side" % counter.name)
+			Config.log_event("Can't turn %s - no room on the other side" % counter.name)
 			return false
 	counter.flipped = not counter.flipped
-	print("Turned %s: customers on the %s" % [counter.name, "left" if counter.flipped else "right"])
+	Config.log_event("Turned %s: customers on the %s" % [counter.name, "left" if counter.flipped else "right"])
 	for worker in get_tree().get_nodes_in_group("workers"):
 		(worker as Worker).on_furniture_moved(counter)
 	return true
@@ -485,7 +485,7 @@ func _add_pending(cell: Vector2i) -> void:
 	add_child(sprite)
 	move_child(sprite, 0)
 	_pending_sprites.append(sprite)
-	print("Ghost %s #%d at %s - %dg so far" % [_kinds[_kind].label, _pending.size(), cell, _price * _pending.size()])
+	Config.log_event("Ghost %s #%d at %s - %dg so far" % [_kinds[_kind].label, _pending.size(), cell, _price * _pending.size()])
 	_update_bar()
 	queue_redraw()
 
@@ -557,6 +557,7 @@ func _working_spots() -> Array[Vector2]:
 	var spawner := _room.get_node_or_null("CustomerSpawner") as CustomerSpawner
 	if spawner:
 		points.append(spawner.inside_position())
+		points.append(spawner.inside_position(true))
 	for counter in CustomerCounter.all(get_tree()):
 		if counter == _drag_node:
 			continue
@@ -652,7 +653,7 @@ func _place_at(cell: Vector2i, flip := false) -> void:
 	match _kind:
 		"garden_plot":
 			var crop := (_room as Garden).add_plot(cell)
-			print("Placed a Garden Plot (%s)" % crop.name)
+			Config.log_event("Placed a Garden Plot (%s)" % crop.name)
 			return
 		"cauldron", "seed_forge":
 			var station: Station = STATION_SCENE.instantiate()
@@ -673,7 +674,7 @@ func _place_at(cell: Vector2i, flip := false) -> void:
 	node.name = _unique_name(parent, NAMES[_kind])
 	parent.add_child(node)
 	node.global_position = origin
-	print("Placed a %s (%s) at %s" % [label, node.name, _room.to_local(origin)])
+	Config.log_event("Placed a %s (%s) at %s" % [label, node.name, _room.to_local(origin)])
 	if node is StaticBody2D:
 		_refresh_grid_later(_room, Rect2i(cell - Vector2i(1, 2), _kinds[_kind].size + Vector2i(2, 3)))
 
@@ -856,11 +857,11 @@ func _start_drag(node: Node2D) -> void:
 		return
 	var kind := _kind_of(node)
 	if node is CustomerCounter and (node as CustomerCounter).queue_size() > 0:
-		print("Can't move %s - customers are lined up at it" % node.name)
+		Config.log_event("Can't move %s - customers are lined up at it" % node.name)
 		return
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if node is Station and player and player.occupied_station == node:
-		print("Can't move %s while you're using it" % node.name)
+		Config.log_event("Can't move %s while you're using it" % node.name)
 		return
 	_drag_node = node
 	_drag_from = node.global_position
@@ -875,7 +876,7 @@ func _start_drag(node: Node2D) -> void:
 	_hint.text = "Release to put the %s down   Right click / Esc: put it back" % _kinds[kind].label
 	if node is CustomerCounter:
 		_hint.text += "   R: turn"
-	print("Picked up %s" % node.name)
+	Config.log_event("Picked up %s" % node.name)
 
 
 func _process_drag() -> void:
@@ -918,7 +919,7 @@ func _end_drag(move: bool, quiet := false) -> void:
 			node.global_position = _origin(_cell)
 			if node is CustomerCounter:
 				(node as CustomerCounter).flipped = _flip
-			print("Moved %s to %s" % [node.name, room.to_local(node.global_position)])
+			Config.log_event("Moved %s to %s" % [node.name, room.to_local(node.global_position)])
 			if node is Station:
 				(node as Station).relocated()
 			for worker in get_tree().get_nodes_in_group("workers"):
@@ -926,7 +927,7 @@ func _end_drag(move: bool, quiet := false) -> void:
 		else:
 			node.global_position = _drag_from
 			if not quiet:
-				print("Put %s back" % node.name)
+				Config.log_event("Put %s back" % node.name)
 		node.modulate = Color.WHITE
 		_set_solid(node, true)
 		if node is StaticBody2D and room:
@@ -1014,7 +1015,7 @@ func _start_prop_drag(prop: Prop) -> void:
 	_refresh_grid_later(_room, _prop_cells(prop, prop.global_position).grow(1))
 	_hint.visible = true
 	_hint.text = "Release to put the %s down   Right click / Esc: put it back" % _prop_label(prop)
-	print("Picked up %s" % prop.name)
+	Config.log_event("Picked up %s" % prop.name)
 
 
 func _prop_label(prop: Prop) -> String:
@@ -1132,9 +1133,9 @@ func _end_prop_drag(move: bool, quiet := false) -> void:
 		if shape:
 			shape.set_deferred("disabled", false)
 		if move:
-			print("Moved %s to %s" % [prop.name, room.to_local(target)])
+			Config.log_event("Moved %s to %s" % [prop.name, room.to_local(target)])
 		elif not quiet:
-			print("Put %s back" % prop.name)
+			Config.log_event("Put %s back" % prop.name)
 		if room:
 			_refresh_grid_later(room, old_cells.grow(1))
 			_refresh_grid_later(room, _prop_cells(prop, prop.global_position).grow(1))
@@ -1217,11 +1218,11 @@ func sell(node: Node2D) -> int:
 	if kind == "":
 		return 0
 	if node is CustomerCounter and (node as CustomerCounter).queue_size() > 0:
-		print("Can't sell %s - customers are lined up at it" % node.name)
+		Config.log_event("Can't sell %s - customers are lined up at it" % node.name)
 		return 0
 	var player := get_tree().get_first_node_in_group("player") as Player
 	if node is Station and player and player.occupied_station == node:
-		print("Can't sell %s while you're using it" % node.name)
+		Config.log_event("Can't sell %s while you're using it" % node.name)
 		return 0
 	var refund := refund_for(node)
 	var room := _room_of(node)
@@ -1240,7 +1241,7 @@ func sell(node: Node2D) -> int:
 	node.queue_free()
 	Inventory.add("gold", refund)
 	Ledger.record_refund(refund)
-	print("Sold %s for %d gold (%d%% of %dg)" % [node.name, refund, roundi(SELL_REFUND * 100), ShopTab.station_price(kind)])
+	Config.log_event("Sold %s for %d gold (%d%% of %dg)" % [node.name, refund, roundi(SELL_REFUND * 100), ShopTab.station_price(kind)])
 	if node is StaticBody2D and room and not cells.is_empty():
 		_refresh_grid_later(room, Rect2i(cells[0] - Vector2i(1, 2), _kinds[kind].size + Vector2i(2, 3)))
 	return refund

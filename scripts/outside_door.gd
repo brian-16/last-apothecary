@@ -32,7 +32,7 @@ func set_open(value: bool, manual := false) -> void:
 	is_open = value
 	closed_manually = manual and not value
 	_refresh()
-	print("Door %s" % ("opened" if is_open else "closed"))
+	Config.log_event("Door %s" % ("opened" if is_open else "closed"))
 	open_changed.emit(is_open)
 
 

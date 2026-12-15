@@ -27,6 +27,9 @@ func _refresh() -> void:
 	for type in Inventory.potion_types:
 		var label: Label = _labels[type.id]
 		var n := Inventory.count(type.id)
-		label.text = str(n)
-		label.visible = n > 0
-		(_icons[type.id] as Control).visible = n > 0
+		var shown := str(n)
+		if label.text != shown:  # untouched labels don't relayout the row
+			label.text = shown
+		if label.visible != (n > 0):
+			label.visible = n > 0
+			(_icons[type.id] as Control).visible = n > 0
