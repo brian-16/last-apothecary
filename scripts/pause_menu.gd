@@ -5,7 +5,11 @@ extends CanvasLayer
 ## Controls). The game is paused while it's open; Esc or Resume closes it.
 ## Esc only opens it when nothing else wants Esc (the Book, placement, the
 ## seed popup handle theirs first). Settings are saved to
-## user://settings.cfg and applied at startup.
+## user://settings.cfg and applied at startup. In game its buttons are
+## Resume, Main Menu (back to the Title Screen) and Quit.
+##
+## The Title Screen uses the same window in title_mode: it opens at a tab
+## (open_page), pauses nothing, and its only button is Back.
 
 const SETTINGS_PATH := "user://settings.cfg"
 const WINDOW := Rect2(90, 22, 300, 226)
@@ -17,6 +21,10 @@ var _tab_buttons: Array[Button] = []
 var _volume: HSlider
 var _volume_value: Label
 var _fullscreen: CheckButton
+var _title_label: Label
+
+## Set before adding to the tree: the Title Screen's Settings / Controls.
+var title_mode := false
 
 
 func _ready() -> void:
@@ -33,11 +41,18 @@ func is_open() -> bool:
 
 
 func open() -> void:
+	open_page(0)
+
+
+## Opens at a tab: 0 Settings, 1 Controls.
+func open_page(page: int) -> void:
 	if visible:
+		_show_page(page)
 		return
 	visible = true
-	get_tree().paused = true
-	_show_page(0)
+	if not title_mode:
+		get_tree().paused = true
+	_show_page(page)
 	_sync_controls()
 
 
@@ -45,8 +60,15 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
-	get_tree().paused = false
+	if not title_mode:
+		get_tree().paused = false
 	_save_settings()
+
+
+## Leaves the run for the Title Screen (settings are kept).
+func _to_main_menu() -> void:
+	_save_settings()
+	GameState.to_title(get_tree())
 
 
 # Unhandled, so the Book and the placement bar see Esc first.
@@ -57,7 +79,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		close()
 		return
-	if get_tree().paused or _something_else_open():
+	if title_mode or get_tree().paused or _something_else_open():
 		return
 	get_viewport().set_input_as_handled()
 	open()
@@ -94,8 +116,8 @@ func _build() -> void:
 	column.add_theme_constant_override("separation", 4)
 	_window.add_child(column)
 
-	var title := UiKit.heading("Paused")
-	column.add_child(title)
+	_title_label = UiKit.heading("Options" if title_mode else "Paused")
+	column.add_child(_title_label)
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 4)
@@ -127,10 +149,19 @@ func _build() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(bottom)
-	var resume := UiKit.button("Resume", Vector2(64, 16))
+	bottom.add_theme_constant_override("separation", 4)
+	var resume := UiKit.button("Back" if title_mode else "Resume", Vector2(64, 16))
+	resume.name = "Resume"
 	resume.pressed.connect(close)
 	bottom.add_child(resume)
+	if title_mode:
+		return
+	var menu := UiKit.button("Main Menu", Vector2(72, 16))
+	menu.name = "MainMenu"
+	menu.pressed.connect(_to_main_menu)
+	bottom.add_child(menu)
 	var quit := UiKit.button("Quit", Vector2(48, 16))
+	quit.name = "Quit"
 	quit.pressed.connect(func() -> void: get_tree().quit())
 	bottom.add_child(quit)
 
@@ -167,7 +198,7 @@ func _settings_page() -> Control:
 	_fullscreen.focus_mode = Control.FOCUS_NONE
 	_fullscreen.toggled.connect(_on_fullscreen_toggled)
 	screen_row.add_child(_fullscreen)
-	page.add_child(UiKit.label("Settings are saved when you resume.", UiKit.INK_LIGHT))
+	page.add_child(UiKit.label("Settings are saved when you close this window.", UiKit.INK_LIGHT))
 	return page
 
 

@@ -44,6 +44,12 @@ func _ready() -> void:
 	seed_types = _load_types("seeds")
 	categories = {HERB: herb_types, POTION: potion_types, SEED: seed_types}
 	_herb_cap = int(Config.get_value("inventory.herb_cap", 50))
+	reset()
+
+
+## Back to the starting counts (a New Game).
+func reset() -> void:
+	_items.clear()
 	var starting: Variant = Config.get_value("inventory.starting", {})
 	if starting is Dictionary:
 		for item: String in starting:

@@ -10,8 +10,9 @@ config_version=5
 
 [application]
 
-config/name="LastApothecary"
-run/main_scene="res://scenes/Main.tscn"
+config/name="The Last Apothecary"
+config/version="0.9"
+run/main_scene="res://scenes/TitleScreen.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 

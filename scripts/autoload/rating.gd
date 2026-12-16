@@ -32,6 +32,14 @@ func _ready() -> void:
 	_tiers = Config.get_value("rating.tiers", [])
 
 
+## Back to the starting Stars and no Reputation (a New Game).
+func reset() -> void:
+	reputation = 0
+	stars = Config.get_value("rating.starting_stars", 3.0)
+	reputation_changed.emit(reputation)
+	stars_changed.emit(stars)
+
+
 func add_stars(delta: float) -> void:
 	set_stars(stars + delta)
 

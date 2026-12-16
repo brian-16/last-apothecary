@@ -153,6 +153,19 @@ static var _seed_info_at := -1000.0
 static var _seed_demand: Dictionary = {}
 static var _seed_planted: Dictionary = {}
 
+
+## Clears the caches all workers share (a New Game).
+static func reset_shared() -> void:
+	_plot_claims.clear()
+	_serve_claims.clear()
+	_incoming_frame = -1
+	_incoming.clear()
+	_server_free_frame = -1
+	_server_free = false
+	_seed_info_at = -1000.0
+	_seed_demand.clear()
+	_seed_planted.clear()
+
 ## Parent node whose Crop children are the plots (found if unset).
 @export var plots: Node
 ## Trait id from worker.traits ("" = no trait, e.g. the starting worker).
