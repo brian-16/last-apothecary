@@ -143,7 +143,7 @@ serve at the counter.
 | Art pipeline | Pixel art in **Aseprite**-style sprite sheets, sliced and assembled by **Python build scripts** (`tools/`) into Godot `SpriteFrames`, tilesets and rosters |
 | UI | Framewright Lite "Oakhold" nine-slice kit, pixel fonts, a project-wide theme applied in code |
 | Version control | **Git / GitHub**, small iterative commits |
-| Workflow | **MCP-assisted development**: a Godot MCP bridge lets an AI assistant launch the game, inspect the live scene tree, drive input and take screenshots during development and testing |
+| Workflow | Testing: development-only harness to launch builds, inspect the live scene tree, drive input, and capture screenshots during iteration. |
 
 ---
 
