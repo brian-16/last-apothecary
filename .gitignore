@@ -1,6 +1,26 @@
-# Godot 4+ specific ignores
+# Godot 4+ generated files
 .godot/
 /android/
+*.translation
+export_presets.cfg
+
+# Local-only development addon
+addons/godot-mcp/
 
 # Python
 __pycache__/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# Claude Code local files
+.claude/
+
+# Stray duplicate of this file
+.gitignore.txt

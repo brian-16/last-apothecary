@@ -13,8 +13,7 @@ The whole game runs in one persistent world. The Store and the Garden are
 both simulated all the time, so workers keep harvesting out back while you
 serve at the counter.
 
-<!-- Drop a hero GIF here, e.g. docs/media/hero.gif -->
-<p align="center"><em>Hero GIF coming soon</em></p>
+![The Last Apothecary](docs/media/title.png)
 
 ---
 
@@ -121,23 +120,13 @@ serve at the counter.
 
 ## Screenshots
 
-<!--
-  To add media: put files in docs/media/ and replace each placeholder cell
-  with an image, e.g. ![Title Screen](docs/media/title.png)
--->
-
 | | |
 |---|---|
-| *Title Screen: screenshot coming soon* | *The Store during the Day rush: screenshot coming soon* |
-| *Workers tending the Garden: screenshot coming soon* | *The Cauldron's recipe Book: screenshot coming soon* |
-| *Painting garden plots: GIF coming soon* | *End of Day ledger: screenshot coming soon* |
-
----|---|
-| ![Title Screen](docs/media/title.png) | ![The Store at midday](docs/media/store.png) |
-| *Title Screen* | *The Store during the Day rush* |
+| ![Title Screen](docs/media/title.png) | ![The Store right before closing](docs/media/store.png) |
+| *Title Screen* | *The Store Right Before Closing* |
 | ![The Garden](docs/media/garden.png) | ![The recipe Book](docs/media/book.png) |
 | *Workers tending the Garden* | *The Cauldron's recipe Book* |
-| ![Placement mode](docs/media/placement.gif) | ![End of Day](docs/media/end_of_day.png) |
+| ![Placement mode](docs/media/placement.png) | ![End of Day](docs/media/end%20of%20day1.png) |
 | *Painting garden plots* | *End of Day ledger* |
 
 ---
@@ -197,9 +186,6 @@ serve at the counter.
    import of the assets takes a moment.
 4. **Press F5 (Play).** The game boots to the Title Screen. Choose
    **New Game** to start Day 1.
-
-> The `addons/godot-mcp` plugin is only used during development. The game
-> runs without it.
 
 ---
 

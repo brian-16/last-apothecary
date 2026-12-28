@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bswtb7qhn1m1u"
-path="res://.godot/imported/icon.png-9c9fd681724d92a2e7a67c7a20892a49.ctex"
+uid="uid://bq0rsqnqedq07"
+path="res://.godot/imported/end of day2.png-c49a26fe2639e321145f893a2a534084.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://addons/godot-mcp/icon.png"
-dest_files=["res://.godot/imported/icon.png-9c9fd681724d92a2e7a67c7a20892a49.ctex"]
+source_file="res://docs/media/end of day2.png"
+dest_files=["res://.godot/imported/end of day2.png-c49a26fe2639e321145f893a2a534084.ctex"]
 
 [params]
 
