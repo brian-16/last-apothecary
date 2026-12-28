@@ -126,8 +126,10 @@ serve at the counter.
 | *Title Screen* | *The Store Right Before Closing* |
 | ![The Garden](docs/media/garden.png) | ![The recipe Book](docs/media/book.png) |
 | *Workers tending the Garden* | *The Cauldron's recipe Book* |
-| ![Placement mode](docs/media/placement.png) | ![End of Day](docs/media/end%20of%20day1.png) |
-| *Painting garden plots* | *End of Day ledger* |
+| ![End of Day](docs/media/end%20of%20day1.png) | ![End of Day workers page](docs/media/end%20of%20day2.png) |
+| *End of Day ledger* | *End of Day summary of workers* |
+| ![Placement mode](docs/media/placement.png) | |
+| *Painting garden plots* | |
 
 ---
 
