@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://jh1ixf4nud88"
-path="res://.godot/imported/Gemini_Generated_Image_k4ugtjk4ugtjk4ug.png-b0e84b0eb469f13ea5dd79c2784011fa.ctex"
+uid="uid://ck06y02lam4o2"
+path="res://.godot/imported/potions_tier2_row1_anim.png-8585e65652dd9dd292dffdef54ebdf5d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/potions/Gemini_Generated_Image_k4ugtjk4ugtjk4ug.png"
-dest_files=["res://.godot/imported/Gemini_Generated_Image_k4ugtjk4ugtjk4ug.png-b0e84b0eb469f13ea5dd79c2784011fa.ctex"]
+source_file="res://assets/potions/potions_tier2_row1_anim.png"
+dest_files=["res://.godot/imported/potions_tier2_row1_anim.png-8585e65652dd9dd292dffdef54ebdf5d.ctex"]
 
 [params]
 

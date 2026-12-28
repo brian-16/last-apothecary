@@ -356,7 +356,7 @@ def build_plots() -> None:
 
 # Potion icons from the "Tier 1 - Simple" sheet (row 1: red, blue, green,
 # yellow, purple; row 2: orange, pink, teal).
-POTION_SHEET = ROOT / "assets/potions/Gemini_Generated_Image_ewvo4yewvo4yewvo.png"
+POTION_SHEET = ROOT / "assets/potions/potions_tier1_overview.png"
 POTION_ICONS = {
     "potion_red": (163, 397, 517, 836),
     "potion_blue": (716, 397, 984, 836),

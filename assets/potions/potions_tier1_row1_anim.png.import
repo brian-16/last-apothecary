@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwn81j3ms0w5d"
-path="res://.godot/imported/Gemini_Generated_Image_ug4odqug4odqug4o (7).png-170dab50ca68db1b087fe84531d9e98c.ctex"
+path="res://.godot/imported/potions_tier1_row1_anim.png-7dbbca5a3a18e053d87852f283770b02.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/potions/Gemini_Generated_Image_ug4odqug4odqug4o (7).png"
-dest_files=["res://.godot/imported/Gemini_Generated_Image_ug4odqug4odqug4o (7).png-170dab50ca68db1b087fe84531d9e98c.ctex"]
+source_file="res://assets/potions/potions_tier1_row1_anim.png"
+dest_files=["res://.godot/imported/potions_tier1_row1_anim.png-7dbbca5a3a18e053d87852f283770b02.ctex"]
 
 [params]
 

@@ -122,14 +122,12 @@ serve at the counter.
 
 | | |
 |---|---|
-| ![Title Screen](docs/media/title.png) | ![The Store right before closing](docs/media/store.png) |
-| *Title Screen* | *The Store Right Before Closing* |
-| ![The Garden](docs/media/garden.png) | ![The recipe Book](docs/media/book.png) |
-| *Workers tending the Garden* | *The Cauldron's recipe Book* |
-| ![End of Day](docs/media/end%20of%20day1.png) | ![End of Day workers page](docs/media/end%20of%20day2.png) |
+| ![The Store right before closing](docs/media/store.png) | ![The Garden](docs/media/garden.png) |
+| *The Store Right Before Closing* | *Workers tending the Garden* |
+| ![The recipe Book](docs/media/book.png) | ![Placement mode](docs/media/placement.png) |
+| *The Cauldron's recipe Book* | *Painting garden plots* |
+| ![End of Day ledger](docs/media/end%20of%20day1.png) | ![End of Day workers page](docs/media/end%20of%20day2.png) |
 | *End of Day ledger* | *End of Day summary of workers* |
-| ![Placement mode](docs/media/placement.png) | |
-| *Painting garden plots* | |
 
 ---
 
